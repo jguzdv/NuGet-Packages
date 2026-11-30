@@ -176,7 +176,7 @@
 
             await _itemsContainer.FocusAsync();
         }
-        if (_scrollToActiveItem)
+        if (_scrollToActiveItem && _jsModule is not null)
         {
             _scrollToActiveItem = false;
 
