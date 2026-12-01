@@ -12,6 +12,14 @@ public class WebDAVPathTests
     [Theory]
     [InlineData("", "")]
     [InlineData("///", "")]
+    [InlineData(".", "")]
+    [InlineData("%2e", "")]
+    [InlineData("./a", "a")]
+    [InlineData("a/./b", "a/b")]
+    [InlineData("a/.", "a")]
+    [InlineData("a/%2E/b", "a/b")]
+    [InlineData("a%2F.%2Fb", "a/b")]
+    [InlineData(".hidden/file.name/...", ".hidden/file.name/...")]
     [InlineData("/docs//draft/../hello%20world.txt/", "docs/hello world.txt")]
     [InlineData("a/./b/../../c", "c")]
     [InlineData("a/..", "")]
@@ -74,6 +82,9 @@ public class WebDAVPathTests
             ("/dav", ""),
             ("/dav/", ""),
             ("/dav///", ""),
+            ("/dav/a%2F.%2Fb", "a/b"),
+            ("/dav/a%2F%252e%2Fb", "a/b"),
+            ("/dav/.hidden/file.name/...", ".hidden/file.name/..."),
             ("/dav/a//b/../file%20name/", "a/file name"),
             ("/dav/a/%2e%2e/b?ignored=/other/path", "b"),
             ("/dav/a%2Fb%2fc", "a/b/c"),
