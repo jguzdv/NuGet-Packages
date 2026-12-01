@@ -4,6 +4,7 @@ using System.Xml;
 using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
 using JGUZDV.WebDAVServer.FileProviders;
 using JGUZDV.WebDAVServer.Models.WebDAV;
+using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
 using Microsoft.Extensions.FileProviders;
 
 namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
@@ -14,19 +15,16 @@ public sealed class PropFindHandler(WebDAVFileProvider provider) : IPropFindHand
     private const string Dav = "DAV:";
     private static readonly string[] PropertyNames = ["displayname", "resourcetype", "getlastmodified", "getcontentlength", "getcontenttype"];
 
-    public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, PropFind? request, CancellationToken cancellationToken)
+    public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(Find(context, path, request, cancellationToken));
+        return Task.FromResult(Find(context, path, request, headers, cancellationToken));
     }
 
-    private IResult Find(HttpContext context, WebDAVPath? path, PropFind? request, CancellationToken cancellationToken)
+    private IResult Find(HttpContext context, WebDAVPath? path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
     {
-        var depth = context.Request.Headers["Depth"].ToString();
-        if (depth.Length == 0 || depth.Equals("infinity", StringComparison.OrdinalIgnoreCase))
+        if (headers.Depth == DepthHeader.Infinity)
             return Results.Text("<?xml version=\"1.0\" encoding=\"utf-8\"?><D:error xmlns:D=\"DAV:\"><D:propfind-finite-depth /></D:error>", "application/xml; charset=utf-8", statusCode: StatusCodes.Status403Forbidden);
-        if (depth is not ("0" or "1"))
-            return Results.BadRequest();
 
         if (!TrySelectProperties(request, out var selection, out var names))
             return Results.BadRequest();
@@ -38,7 +36,7 @@ public sealed class PropFindHandler(WebDAVFileProvider provider) : IPropFindHand
 
         var href = (context.Request.PathBase + context.Request.Path).ToUriComponent();
         var responses = new List<Response> { CreateResponse(info, href, selection, names) };
-        if (depth == "1" && info.IsDirectory)
+        if (headers.Depth == DepthHeader.One && info.IsDirectory)
         {
             var contents = provider.GetDirectoryContents(subpath);
             if (!contents.Exists)

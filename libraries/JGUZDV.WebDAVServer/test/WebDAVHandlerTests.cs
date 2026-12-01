@@ -5,6 +5,7 @@ using JGUZDV.WebDAVServer.AspNetCore.Handlers;
 using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
 using JGUZDV.WebDAVServer.FileProviders;
 using JGUZDV.WebDAVServer.Models.WebDAV;
+using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -91,6 +92,15 @@ public class WebDAVHandlerTests
                     var uri = new Uri(app.Urls.Single() + prefix + path,
                         new UriCreationOptions { DangerousDisablePathAndQueryCanonicalization = true });
                     using var request = new HttpRequestMessage(new HttpMethod(method), uri);
+                    request.Headers.TryAddWithoutValidation("If", "(<opaquelocktoken:example>)");
+                    request.Headers.TryAddWithoutValidation("If-Match", "\"etag\"");
+                    request.Headers.TryAddWithoutValidation("Depth", "1");
+                    request.Headers.TryAddWithoutValidation("Destination", "http://example.test/destination");
+                    request.Headers.TryAddWithoutValidation("Overwrite", "F");
+                    request.Headers.TryAddWithoutValidation("Timeout", "Second-30, Infinite");
+                    request.Headers.TryAddWithoutValidation("Lock-Token", "<opaquelocktoken:example>");
+                    request.Headers.TryAddWithoutValidation("Range", "bytes=0-4");
+                    request.Headers.TryAddWithoutValidation("If-Range", "\"etag\"");
                     if (method == "PROPPATCH")
                         request.Content = new StringContent("<propertyupdate xmlns=\"DAV:\" />", System.Text.Encoding.UTF8, "application/xml");
                     using var response = await client.SendAsync(request);
@@ -117,12 +127,46 @@ public class WebDAVHandlerTests
         IPropFindHandler, IPropPatchHandler, IHeadHandler, ICopyHandler, IMoveHandler,
         ILockHandler, IUnlockHandler
     {
-        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, PropFind? request, CancellationToken cancellationToken) => HandleAsync(context, path, cancellationToken);
-        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, PropertyUpdate request, CancellationToken cancellationToken) => HandleAsync(context, path, cancellationToken);
-        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, LockInfo? request, CancellationToken cancellationToken) => HandleAsync(context, path, cancellationToken);
+        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, OptionsHeaders headers, CancellationToken token) => Record(context, path, headers, token);
+        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, MkColHeaders headers, CancellationToken token) => Record(context, path, headers, token);
+        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, GetHeaders headers, CancellationToken token) => Record(context, path, headers, token);
+        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, PutHeaders headers, CancellationToken token) => Record(context, path, headers, token);
+        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, DeleteHeaders headers, CancellationToken token) => Record(context, path, headers, token);
+        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, PropFind? request, PropFindHeaders headers, CancellationToken token) => Record(context, path, headers, token);
+        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, PropertyUpdate request, PropPatchHeaders headers, CancellationToken token) => Record(context, path, headers, token);
+        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, HeadHeaders headers, CancellationToken token) => Record(context, path, headers, token);
+        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, CopyHeaders headers, CancellationToken token) => Record(context, path, headers, token);
+        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, MoveHeaders headers, CancellationToken token) => Record(context, path, headers, token);
+        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, LockInfo? request, LockHeaders headers, CancellationToken token) => Record(context, path, headers, token);
+        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, UnlockHeaders headers, CancellationToken token) => Record(context, path, headers, token);
 
-        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, CancellationToken cancellationToken)
+        private Task<IResult> Record(HttpContext context, WebDAVPath? path, ConditionalRequestHeaders headers, CancellationToken cancellationToken)
         {
+            var condition = Assert.Single(Assert.Single(Assert.IsType<IfHeader>(headers.If).Lists).Conditions);
+            Assert.Equal(new Uri("opaquelocktoken:example"), condition.StateToken);
+            Assert.Equal("\"etag\"", headers.IfMatch.ToString());
+            if (headers is ReadHeaders read)
+            {
+                Assert.Equal("bytes=0-4", read.Range.ToString());
+                Assert.Equal("\"etag\"", read.IfRange.ToString());
+            }
+            if (headers is PropFindHeaders find)
+                Assert.Equal(DepthHeader.One, find.Depth);
+            if (headers is CopyMoveHeaders copyMove)
+            {
+                Assert.Equal("http://example.test/destination", copyMove.Destination.ToString());
+                Assert.False(copyMove.Overwrite);
+                Assert.Equal(DepthHeader.One, copyMove.Depth);
+            }
+            if (headers is LockHeaders lockHeaders)
+            {
+                Assert.Equal(DepthHeader.One, lockHeaders.Depth);
+                var preferences = Assert.IsType<TimeoutHeader>(lockHeaders.Timeout).Values;
+                Assert.Equal(TimeSpan.FromSeconds(30), preferences[0].Duration);
+                Assert.True(preferences[1].IsInfinite);
+            }
+            if (headers is UnlockHeaders unlock)
+                Assert.Equal(new Uri("opaquelocktoken:example"), unlock.LockToken);
             Assert.Equal(method, context.Request.Method);
             Assert.Equal(context.RequestAborted, cancellationToken);
             context.Response.Headers["X-Handler"] = method;

@@ -1,5 +1,6 @@
 using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
 using JGUZDV.WebDAVServer.FileProviders;
+using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
 using Microsoft.AspNetCore.StaticFiles;
 
 namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
@@ -9,7 +10,13 @@ public sealed class GetHandler(WebDAVFileProvider provider) : IGetHandler, IHead
 {
     private static readonly FileExtensionContentTypeProvider ContentTypes = new();
 
-    public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, CancellationToken cancellationToken)
+    public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, GetHeaders headers, CancellationToken cancellationToken)
+        => HandleAsync(path, cancellationToken);
+
+    public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, HeadHeaders headers, CancellationToken cancellationToken)
+        => HandleAsync(path, cancellationToken);
+
+    private Task<IResult> HandleAsync(WebDAVPath? path, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(CreateResult(provider, path));

@@ -1,5 +1,6 @@
 ﻿using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
 using JGUZDV.WebDAVServer.Models.WebDAV;
+using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
 
 namespace JGUZDV.WebDAVServer.AspNetCore.Endpoints
 {
@@ -21,11 +22,11 @@ namespace JGUZDV.WebDAVServer.AspNetCore.Endpoints
                 return builder;
             }
 
-            private static Task<IResult> LockAsync(HttpContext context, WebDAVPath? path, LockInfo? body, ILockHandler handler, CancellationToken cancellationToken) 
-                => handler.HandleAsync(context, path, body, cancellationToken);
+            private static Task<IResult> LockAsync(HttpContext context, WebDAVPath? path, LockInfo? body, LockHeaders headers, ILockHandler handler, CancellationToken cancellationToken)
+                => handler.HandleAsync(context, path, body, headers, cancellationToken);
 
-            private static Task<IResult> UnlockAsync(HttpContext context, WebDAVPath? path, IUnlockHandler handler, CancellationToken cancellationToken)
-                => handler.HandleAsync(context, path, cancellationToken);
+            private static Task<IResult> UnlockAsync(HttpContext context, WebDAVPath? path, UnlockHeaders headers, IUnlockHandler handler, CancellationToken cancellationToken)
+                => handler.HandleAsync(context, path, headers, cancellationToken);
         }
     }
 }

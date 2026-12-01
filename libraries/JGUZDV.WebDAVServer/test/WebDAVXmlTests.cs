@@ -6,6 +6,7 @@ using JGUZDV.WebDAVServer.AspNetCore;
 using JGUZDV.WebDAVServer.AspNetCore.Endpoints;
 using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
 using JGUZDV.WebDAVServer.Models.WebDAV;
+using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -223,7 +224,7 @@ public class WebDAVXmlTests
         public object? LastRequest { get; private set; }
         public int Calls { get; private set; }
 
-        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, PropFind? request, CancellationToken cancellationToken)
+        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
         {
             LastRequest = request;
             Calls++;
@@ -235,14 +236,14 @@ public class WebDAVXmlTests
             }, StatusCodes.Status207MultiStatus));
         }
 
-        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, PropertyUpdate request, CancellationToken cancellationToken)
+        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, PropertyUpdate request, PropPatchHeaders headers, CancellationToken cancellationToken)
         {
             LastRequest = request;
             Calls++;
             return Task.FromResult(Results.Accepted());
         }
 
-        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, LockInfo? request, CancellationToken cancellationToken)
+        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, LockInfo? request, LockHeaders headers, CancellationToken cancellationToken)
         {
             LastRequest = request;
             Calls++;

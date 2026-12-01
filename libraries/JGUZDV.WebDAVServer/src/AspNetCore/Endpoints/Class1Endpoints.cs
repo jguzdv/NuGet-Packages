@@ -1,5 +1,6 @@
 ﻿using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
 using JGUZDV.WebDAVServer.Models.WebDAV;
+using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
 
 namespace JGUZDV.WebDAVServer.AspNetCore.Endpoints;
 
@@ -29,34 +30,34 @@ public static class Class1Endpoints
             return builder;
         }
 
-        private static Task<IResult> QueryOptionsAsync(HttpContext context, WebDAVPath? path, IOptionsHandler handler, CancellationToken cancellationToken)
-            => handler.HandleAsync(context, path, cancellationToken);
+        private static Task<IResult> QueryOptionsAsync(HttpContext context, WebDAVPath? path, OptionsHeaders headers, IOptionsHandler handler, CancellationToken cancellationToken)
+            => handler.HandleAsync(context, path, headers, cancellationToken);
 
-        private static Task<IResult> MkColAsync(HttpContext context, WebDAVPath? path, IMkColHandler handler, CancellationToken cancellationToken)
-            => handler.HandleAsync(context, path, cancellationToken);
+        private static Task<IResult> MkColAsync(HttpContext context, WebDAVPath? path, MkColHeaders headers, IMkColHandler handler, CancellationToken cancellationToken)
+            => handler.HandleAsync(context, path, headers, cancellationToken);
 
-        private static Task<IResult> GetAsync(HttpContext context, WebDAVPath? path, IGetHandler handler, CancellationToken cancellationToken)
-            => handler.HandleAsync(context, path, cancellationToken);
+        private static Task<IResult> GetAsync(HttpContext context, WebDAVPath? path, GetHeaders headers, IGetHandler handler, CancellationToken cancellationToken)
+            => handler.HandleAsync(context, path, headers, cancellationToken);
 
-        private static Task<IResult> PutAsync(HttpContext context, WebDAVPath? path, IPutHandler handler, CancellationToken cancellationToken)
-            => handler.HandleAsync(context, path, cancellationToken);
+        private static Task<IResult> PutAsync(HttpContext context, WebDAVPath? path, PutHeaders headers, IPutHandler handler, CancellationToken cancellationToken)
+            => handler.HandleAsync(context, path, headers, cancellationToken);
 
-        private static Task<IResult> DeleteAsync(HttpContext context, WebDAVPath? path, IDeleteHandler handler, CancellationToken cancellationToken)
-            => handler.HandleAsync(context, path, cancellationToken);
+        private static Task<IResult> DeleteAsync(HttpContext context, WebDAVPath? path, DeleteHeaders headers, IDeleteHandler handler, CancellationToken cancellationToken)
+            => handler.HandleAsync(context, path, headers, cancellationToken);
 
-        private static Task<IResult> PropFindAsync(HttpContext context, WebDAVPath? path, PropFind? body, IPropFindHandler handler, CancellationToken cancellationToken)
-            => handler.HandleAsync(context, path, body, cancellationToken);
+        private static Task<IResult> PropFindAsync(HttpContext context, WebDAVPath? path, PropFind? body, PropFindHeaders headers, IPropFindHandler handler, CancellationToken cancellationToken)
+            => handler.HandleAsync(context, path, body, headers, cancellationToken);
 
-        private static Task<IResult> PropPatchAsync(HttpContext context, WebDAVPath? path, PropertyUpdate body, IPropPatchHandler handler, CancellationToken cancellationToken)
-            => handler.HandleAsync(context, path, body, cancellationToken);
+        private static Task<IResult> PropPatchAsync(HttpContext context, WebDAVPath? path, PropertyUpdate body, PropPatchHeaders headers, IPropPatchHandler handler, CancellationToken cancellationToken)
+            => handler.HandleAsync(context, path, body, headers, cancellationToken);
 
-        private static Task<IResult> HeadAsync(HttpContext context, WebDAVPath? path, IHeadHandler handler, CancellationToken cancellationToken)
-            => handler.HandleAsync(context, path, cancellationToken);
+        private static Task<IResult> HeadAsync(HttpContext context, WebDAVPath? path, HeadHeaders headers, IHeadHandler handler, CancellationToken cancellationToken)
+            => handler.HandleAsync(context, path, headers, cancellationToken);
 
-        private static Task<IResult> CopyAsync(HttpContext context, WebDAVPath? path, ICopyHandler handler, CancellationToken cancellationToken)
-            => handler.HandleAsync(context, path, cancellationToken);
+        private static Task<IResult> CopyAsync(HttpContext context, WebDAVPath? path, CopyHeaders headers, ICopyHandler handler, CancellationToken cancellationToken)
+            => handler.HandleAsync(context, path, headers, cancellationToken);
 
-        private static Task<IResult> MoveAsync(HttpContext context, WebDAVPath? path, IMoveHandler handler, CancellationToken cancellationToken)
-            => handler.HandleAsync(context, path, cancellationToken);
+        private static Task<IResult> MoveAsync(HttpContext context, WebDAVPath? path, MoveHeaders headers, IMoveHandler handler, CancellationToken cancellationToken)
+            => handler.HandleAsync(context, path, headers, cancellationToken);
     }
 }
