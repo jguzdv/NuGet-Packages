@@ -44,7 +44,7 @@ public sealed class MountedFileProvider : IFileProvider, IWritableFileProvider, 
     }
 
     /// <inheritdoc />
-    public Stream CreateWriteStream(string subpath)
+    public Stream CreateWriteStream(string subpath, FileMode fileMode = FileMode.CreateNew)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!VirtualPath.TryNormalize(subpath, out var path) || path.Length == 0)
@@ -56,7 +56,7 @@ public sealed class MountedFileProvider : IFileProvider, IWritableFileProvider, 
         if (provider is not IWritableFileProvider writableProvider)
             throw new NotSupportedException($"The mounted provider for '{path}' does not support writes.");
 
-        return writableProvider.CreateWriteStream(relativePath);
+        return writableProvider.CreateWriteStream(relativePath, fileMode);
     }
 
     /// <inheritdoc />
