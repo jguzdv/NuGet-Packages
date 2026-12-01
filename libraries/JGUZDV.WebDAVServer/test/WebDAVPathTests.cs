@@ -1,0 +1,141 @@
+using System.Net;
+using JGUZDV.WebDAVServer.AspNetCore;
+using JGUZDV.WebDAVServer.AspNetCore.Endpoints;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace JGUZDV.WebDAVServer.Tests;
+
+public class WebDAVPathTests
+{
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("///", "")]
+    [InlineData("/docs//draft/../hello%20world.txt/", "docs/hello world.txt")]
+    [InlineData("a/./b/../../c", "c")]
+    [InlineData("a/..", "")]
+    [InlineData("a/%2e%2E/b", "b")]
+    [InlineData("a%2fb%2Fc", "a/b/c")]
+    [InlineData("a%2F..%2Fb", "b")]
+    [InlineData("file+name%2B.txt", "file+name+.txt")]
+    [InlineData("%E2%82%AC.txt", "\u20ac.txt")]
+    [InlineData("%252e%252e/file", "%2e%2e/file")]
+    [InlineData("%252F/file", "%2F/file")]
+    [InlineData("%25file", "%file")]
+    [InlineData("%23name%3F.txt", "#name?.txt")]
+    public void NormalizesEncodedPaths(string input, string expected)
+    {
+        var path = WebDAVPath.Parse(input);
+
+        Assert.Equal(expected, path.Value);
+        Assert.Equal(expected, path.ToString());
+        Assert.Equal(WebDAVPath.Parse(input), path);
+        Assert.True(WebDAVPath.TryParse(input, out var parsed));
+        Assert.Equal(path, parsed);
+    }
+
+    [Theory]
+    [InlineData("..")]
+    [InlineData("/../file")]
+    [InlineData("a/../../file")]
+    [InlineData("%2E%2e/file")]
+    [InlineData("a%2f..%2f..%2ffile")]
+    [InlineData("a\\file")]
+    [InlineData("a%5cfile")]
+    [InlineData("a%00file")]
+    [InlineData("a\0file")]
+    [InlineData("a%0D%0Afile")]
+    [InlineData("a%")]
+    [InlineData("a%2")]
+    [InlineData("a%GG")]
+    public void RejectsInvalidPaths(string input)
+    {
+        Assert.Throws<ArgumentException>(() => WebDAVPath.Parse(input));
+        Assert.False(WebDAVPath.TryParse(input, out var parsed));
+        Assert.Null(parsed);
+    }
+
+    [Fact]
+    public void RejectsNull()
+    {
+        Assert.Throws<ArgumentNullException>(() => WebDAVPath.Parse(null!));
+        Assert.False(WebDAVPath.TryParse(null, out var parsed));
+        Assert.Null(parsed);
+    }
+
+    [Fact]
+    public async Task MinimalApiBindingNormalizesTheRouteValue()
+    {
+        await using var app = await StartApplicationAsync();
+        using var client = new HttpClient();
+        (string Target, string Expected)[] cases =
+        [
+            ("/dav", ""),
+            ("/dav/", ""),
+            ("/dav///", ""),
+            ("/dav/a//b/../file%20name/", "a/file name"),
+            ("/dav/a/%2e%2e/b?ignored=/other/path", "b"),
+            ("/dav/a%2Fb%2fc", "a/b/c"),
+            ("/dav/a%2F..%2Fb", "b"),
+            ("/dav/%252F/file", "file"),
+            ("/dav/file+name%2B.txt", "file+name+.txt"),
+            ("/dav/%E2%82%AC.txt", "\u20ac.txt"),
+            ("/dav/%23name%3F.txt?query=value", "#name?.txt")
+        ];
+
+        foreach (var (target, expected) in cases)
+        {
+            using var response = await client.GetAsync(CreateUri(app, target));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal(expected, await response.Content.ReadAsStringAsync());
+        }
+    }
+
+    [Fact]
+    public async Task MinimalApiBindingReturnsBadRequestForInvalidPaths()
+    {
+        await using var app = await StartApplicationAsync();
+        using var client = new HttpClient();
+        string[] paths = ["../file", "a/../../file", "%2e%2e/file", "%252e%252e/file", "%25file", "a%2F..%2F..%2Ffile", "a%5Cfile", "a%00file", "a%0D%0Afile", "a%", "a%GG"];
+
+        foreach (var path in paths)
+        {
+            using var response = await client.GetAsync(CreateUri(app, "/dav/" + path));
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task AllWebDAVEndpointsBindPathsIncludingTheRoot()
+    {
+        await using var app = await StartApplicationAsync();
+        using var client = new HttpClient();
+        string[] methods = ["OPTIONS", "MKCOL", "GET", "PUT", "DELETE", "PROPFIND", "PROPPATCH", "HEAD", "COPY", "MOVE", "LOCK", "UNLOCK"];
+
+        foreach (var method in methods)
+        {
+            foreach (var path in new[] { "", "/a//b/../file%20name", "/%2e%2e/file" })
+            {
+                using var request = new HttpRequestMessage(new HttpMethod(method), CreateUri(app, "/webdav" + path));
+                using var response = await client.SendAsync(request);
+                Assert.Equal(path == "/%2e%2e/file" ? HttpStatusCode.BadRequest : HttpStatusCode.OK, response.StatusCode);
+            }
+        }
+    }
+
+    private static Uri CreateUri(WebApplication app, string target) =>
+        new(app.Urls.Single() + target, new UriCreationOptions { DangerousDisablePathAndQueryCanonicalization = true });
+
+    private static async Task<WebApplication> StartApplicationAsync()
+    {
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+        builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
+        builder.Logging.ClearProviders();
+        var app = builder.Build();
+        app.MapGroup("/dav").MapGet("{**resource}", (WebDAVPath? resource) => resource?.Value ?? string.Empty);
+        app.AddWebDAVServer("/webdav", WebDAVClasses.Class2);
+        await app.StartAsync();
+        return app;
+    }
+}
