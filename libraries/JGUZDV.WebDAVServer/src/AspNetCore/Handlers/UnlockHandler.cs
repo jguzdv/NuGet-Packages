@@ -1,10 +1,6 @@
-namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
+using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
 
-/// <summary>Handles WebDAV UNLOCK requests.</summary>
-public interface IUnlockHandler
-{
-    Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, CancellationToken cancellationToken);
-}
+namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 
 /// <summary>A placeholder for WebDAV UNLOCK support.</summary>
 public sealed class UnlockHandler : IUnlockHandler

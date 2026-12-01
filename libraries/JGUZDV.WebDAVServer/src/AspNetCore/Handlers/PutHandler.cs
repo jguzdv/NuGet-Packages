@@ -1,10 +1,6 @@
-namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
+using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
 
-/// <summary>Handles WebDAV PUT requests.</summary>
-public interface IPutHandler
-{
-    Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, CancellationToken cancellationToken);
-}
+namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 
 /// <summary>A placeholder for WebDAV PUT support.</summary>
 public sealed class PutHandler : IPutHandler

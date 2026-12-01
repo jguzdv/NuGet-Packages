@@ -1,4 +1,4 @@
-﻿using JGUZDV.WebDAVServer.AspNetCore.Handlers;
+﻿using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
 using JGUZDV.WebDAVServer.Models.WebDAV;
 
 namespace JGUZDV.WebDAVServer.AspNetCore.Endpoints

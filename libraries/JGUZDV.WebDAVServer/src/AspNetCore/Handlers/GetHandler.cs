@@ -1,13 +1,8 @@
+using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
 using JGUZDV.WebDAVServer.FileProviders;
 using Microsoft.AspNetCore.StaticFiles;
 
 namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
-
-/// <summary>Handles WebDAV GET requests.</summary>
-public interface IGetHandler
-{
-    Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, CancellationToken cancellationToken);
-}
 
 /// <summary>Handles GET and HEAD using files from the configured WebDAV provider.</summary>
 public sealed class GetHandler(WebDAVFileProvider provider) : IGetHandler, IHeadHandler

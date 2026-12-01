@@ -1,10 +1,6 @@
-namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
+using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
 
-/// <summary>Handles WebDAV MKCOL requests.</summary>
-public interface IMkColHandler
-{
-    Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, CancellationToken cancellationToken);
-}
+namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 
 /// <summary>A placeholder for WebDAV MKCOL support.</summary>
 public sealed class MkColHandler : IMkColHandler

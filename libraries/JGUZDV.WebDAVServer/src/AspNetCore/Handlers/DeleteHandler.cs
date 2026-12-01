@@ -1,10 +1,6 @@
-namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
+using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
 
-/// <summary>Handles WebDAV DELETE requests.</summary>
-public interface IDeleteHandler
-{
-    Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, CancellationToken cancellationToken);
-}
+namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 
 /// <summary>A placeholder for WebDAV DELETE support.</summary>
 public sealed class DeleteHandler : IDeleteHandler

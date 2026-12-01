@@ -109,12 +109,19 @@ public class WebDAVPathTests
     {
         await using var app = await StartApplicationAsync();
         using var client = new HttpClient();
-        string[] paths = ["../file", "a/../../file", "%2e%2e/file", "%252e%252e/file", "%25file", "a%2F..%2F..%2Ffile", "a%5Cfile", "a%00file", "a%0D%0Afile", "a%", "a%GG"];
+        string[] paths = ["%252e%252e/file", "%25file", "a%2F..%2F..%2Ffile", "a%5Cfile", "a%00file", "a%0D%0Afile", "a%", "a%GG"];
 
         foreach (var path in paths)
         {
             using var response = await client.GetAsync(CreateUri(app, "/dav/" + path));
             Assert.True(response.StatusCode == HttpStatusCode.BadRequest, $"{path}: expected BadRequest, got {response.StatusCode}");
+        }
+
+        // Kestrel removes decoded dot segments before routing, so these escape the mapped prefix.
+        foreach (var path in new[] { "../file", "a/../../file", "%2e%2e/file" })
+        {
+            using var response = await client.GetAsync(CreateUri(app, "/dav/" + path));
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         }
     }
 
