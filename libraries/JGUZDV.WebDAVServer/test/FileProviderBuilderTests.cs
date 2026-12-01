@@ -1,0 +1,319 @@
+using JGUZDV.WebDAVServer.FileProviders;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Primitives;
+
+namespace JGUZDV.WebDAVServer.Tests;
+
+public class FileProviderBuilderTests
+{
+    [Fact]
+    public void PhysicalMountsExposeVirtualTreeAndFiles()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "webdav-" + Guid.NewGuid());
+        var archive = Path.Combine(root, "archive");
+        var home = Path.Combine(root, "home");
+        Directory.CreateDirectory(archive);
+        Directory.CreateDirectory(home);
+        try
+        {
+            File.WriteAllText(Path.Combine(archive, "report.txt"), "archived");
+            File.WriteAllText(Path.Combine(home, "notes.txt"), "home");
+            using var provider = new FileProviderBuilder()
+                .MountPhysicalDirectory("/archive", archive)
+                .MountPhysicalDirectory("/home", home)
+                .AddDirectory("/groups")
+                .Build();
+
+            Assert.Equal(new[] { "archive", "groups", "home" }, provider.GetDirectoryContents("/").Select(x => x.Name).Order().ToArray());
+            Assert.All(provider.GetDirectoryContents("/"), entry => Assert.True(entry.IsDirectory));
+            Assert.Equal("archived", Read(provider.GetFileInfo("/archive/report.txt")));
+            Assert.Equal("home", Read(provider.GetFileInfo("home/notes.txt")));
+            Assert.Empty(provider.GetDirectoryContents("/groups"));
+            Assert.False(provider.GetDirectoryContents("/missing").Exists);
+            Assert.False(provider.GetFileInfo("/archive/missing").Exists);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public void WritablePhysicalMountCreatesFilesThroughMountedProvider()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "webdav-" + Guid.NewGuid());
+        Directory.CreateDirectory(root);
+        try
+        {
+            using var provider = new FileProviderBuilder()
+                .MountWritablePhysicalDirectory("/home", root)
+                .Build();
+
+            using (var stream = provider.CreateWriteStream("/home/notes.txt"))
+            using (var writer = new StreamWriter(stream))
+                writer.Write("created");
+
+            Assert.Equal("created", File.ReadAllText(Path.Combine(root, "notes.txt")));
+            Assert.Throws<ArgumentException>(() => provider.CreateWriteStream("/home/../escape.txt"));
+
+            using var readOnlyProvider = new FileProviderBuilder()
+                .MountPhysicalDirectory("/readonly", root)
+                .Build();
+            Assert.Throws<NotSupportedException>(() => readOnlyProvider.CreateWriteStream("/readonly/notes.txt"));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public void NestedMountsOverrideBackingEntriesAndMergeVirtualParents()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "webdav-" + Guid.NewGuid());
+        var outer = Path.Combine(root, "outer");
+        var inner = Path.Combine(root, "inner");
+        Directory.CreateDirectory(Path.Combine(outer, "projects"));
+        Directory.CreateDirectory(inner);
+        try
+        {
+            File.WriteAllText(Path.Combine(outer, "projects", "team"), "hidden");
+            File.WriteAllText(Path.Combine(outer, "projects", "other.txt"), "other");
+            File.WriteAllText(Path.Combine(inner, "data.txt"), "mounted");
+            using var provider = new FileProviderBuilder()
+                .MountPhysicalDirectory("/", outer)
+                .MountPhysicalDirectory("/projects/team", inner)
+                .Build();
+
+            var contents = provider.GetDirectoryContents("projects").ToArray();
+            Assert.Equal(new[] { "other.txt", "team" }, contents.Select(x => x.Name).Order().ToArray());
+            Assert.True(contents.Single(x => x.Name == "team").IsDirectory);
+            Assert.True(provider.GetFileInfo("projects/team").IsDirectory);
+            Assert.Equal("mounted", Read(provider.GetFileInfo("projects/team/data.txt")));
+            Assert.Equal("other", Read(provider.GetFileInfo("projects/other.txt")));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Theory]
+    [InlineData("../secret")]
+    [InlineData("/archive/../secret")]
+    [InlineData("/archive//file")]
+    [InlineData("/archive\\file")]
+    [InlineData("/./archive")]
+    public void InvalidPathsAreRejected(string path)
+    {
+        var builder = new FileProviderBuilder();
+        Assert.Throws<ArgumentException>(() => builder.AddDirectory(path));
+        using var provider = builder.Build();
+        Assert.False(provider.GetFileInfo(path).Exists);
+        Assert.False(provider.GetDirectoryContents(path).Exists);
+    }
+
+    [Fact]
+    public void BuildCreatesSnapshotAndDuplicateMountsAreRejected()
+    {
+        var created = new List<TestProvider>();
+        var builder = new FileProviderBuilder().Mount("/home/", () =>
+        {
+            var provider = new TestProvider();
+            created.Add(provider);
+            return provider;
+        });
+        using var first = builder.Build();
+        Assert.Throws<ArgumentException>(() => builder.Mount("home", () => new TestProvider()));
+        builder.AddDirectory("/archive");
+        using var second = builder.Build();
+        Assert.False(first.GetFileInfo("archive").Exists);
+        Assert.True(second.GetFileInfo("archive").IsDirectory);
+        first.Watch("**/*");
+        Assert.Single(created);
+        first.Dispose();
+        Assert.True(created[0].Disposed);
+        Assert.Throws<ObjectDisposedException>(() => first.GetDirectoryContents("/"));
+    }
+
+    [Fact]
+    public void WatchSignalsWhenMountedProviderChanges()
+    {
+        var external = new TestProvider();
+        using var provider = new FileProviderBuilder().Mount("/home", () => external).Build();
+        var token = provider.Watch("home/*.txt");
+        Assert.False(token.HasChanged);
+        Assert.Equal("**/*", external.Filter);
+        external.Change.Cancel();
+        Assert.True(token.HasChanged);
+    }
+
+    [Fact]
+    public void AddFileProvidersRegistersScopedProviderAndUsesScopeForFactories()
+    {
+        var services = new ServiceCollection();
+        using var existingProvider = new TestProvider();
+        services.AddSingleton<IFileProvider>(existingProvider);
+        var createdMounts = new List<TestProvider>();
+        services.AddFileProviders()
+            .Mount("/home", _ => CreateMount())
+            .Mount("/owned", _ => CreateMount());
+
+        TestProvider CreateMount()
+        {
+            var provider = new TestProvider();
+            createdMounts.Add(provider);
+            return provider;
+        }
+        using var root = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        using var firstScope = root.CreateScope();
+        using var secondScope = root.CreateScope();
+        var first = firstScope.ServiceProvider.GetRequiredService<WebDAVFileProvider>();
+        var second = secondScope.ServiceProvider.GetRequiredService<WebDAVFileProvider>();
+
+        Assert.Empty(createdMounts);
+        Assert.Same(existingProvider, firstScope.ServiceProvider.GetRequiredService<IFileProvider>());
+        Assert.Same(first, firstScope.ServiceProvider.GetRequiredService<WebDAVFileProvider>());
+        Assert.Same(
+            firstScope.ServiceProvider.GetRequiredService<MountedFileProvider>(),
+            firstScope.ServiceProvider.GetRequiredService<IWritableFileProvider>());
+        Assert.NotSame(first, second);
+        Assert.True(first.GetFileInfo("/owned").IsDirectory);
+        Assert.Equal(new[] { "home", "owned" }, first.GetDirectoryContents("/").Select(x => x.Name).Order().ToArray());
+        Assert.Empty(createdMounts);
+        var token = first.Watch("**/*");
+        Assert.False(token.HasChanged);
+        var firstScopeMounts = createdMounts.Take(2).ToArray();
+        Assert.All(firstScopeMounts, mount => Assert.Equal("**/*", mount.Filter));
+        firstScopeMounts[0].Change.Cancel();
+        Assert.True(token.HasChanged);
+        Assert.Equal(2, createdMounts.Count);
+        firstScope.Dispose();
+        Assert.All(firstScopeMounts, mount => Assert.True(mount.Disposed));
+        Assert.Throws<ObjectDisposedException>(() => first.GetDirectoryContents("/"));
+        Assert.True(second.GetDirectoryContents("/").Exists);
+        Assert.Equal(2, createdMounts.Count);
+    }
+
+    [Fact]
+    public void AddFileProvidersRejectsNullAndDuplicateRegistration()
+    {
+        Assert.Throws<ArgumentNullException>(() => FileProviderServiceCollectionExtensions.AddFileProviders(null!));
+        var services = new ServiceCollection();
+        services.AddFileProviders();
+        Assert.Throws<InvalidOperationException>(() => services.AddFileProviders());
+    }
+
+    [Fact]
+    public void FactoryMountCreatesSeparateOwnedProviderInstancesPerBuild()
+    {
+        using var services = new ServiceCollection().BuildServiceProvider();
+        using var firstScope = services.CreateScope();
+        using var secondScope = services.CreateScope();
+        var created = new List<TestProvider>();
+        var builder = new FileProviderBuilder().Mount("/home", _ =>
+        {
+            var provider = new TestProvider();
+            created.Add(provider);
+            return provider;
+        });
+        using var first = builder.Build(firstScope.ServiceProvider);
+        using var second = builder.Build(secondScope.ServiceProvider);
+
+        Assert.Empty(created);
+        first.Watch("**/*");
+        var firstProvider = Assert.Single(created);
+        Assert.Equal("**/*", firstProvider.Filter);
+        second.Watch("**/*");
+        var secondProvider = created[1];
+        Assert.Equal("**/*", secondProvider.Filter);
+        Assert.NotSame(firstProvider, secondProvider);
+        first.Dispose();
+        Assert.True(firstProvider.Disposed);
+        Assert.False(secondProvider.Disposed);
+    }
+
+    [Fact]
+    public void FactoryMountsAreLazyAndValidateFactoryResultsOnUse()
+    {
+        var factoryCalls = 0;
+        var created = new TestProvider();
+        var builder = new FileProviderBuilder().Mount("/home", () =>
+        {
+            factoryCalls++;
+            return created;
+        });
+        using (var provider = builder.Build())
+        {
+            Assert.True(provider.GetDirectoryContents("/").Exists);
+            Assert.Equal(0, factoryCalls);
+            Assert.False(provider.GetFileInfo("/home/file.txt").Exists);
+            Assert.Equal(1, factoryCalls);
+            Assert.False(provider.GetFileInfo("/home/other.txt").Exists);
+            Assert.Equal(1, factoryCalls);
+            Assert.False(created.Disposed);
+        }
+        Assert.True(created.Disposed);
+
+        Assert.Throws<ArgumentNullException>(() => builder.Build(null!));
+        Assert.Throws<ArgumentNullException>(() => new FileProviderBuilder().Mount("/home", (Func<IServiceProvider, IFileProvider>)null!));
+        using var services = new ServiceCollection().BuildServiceProvider();
+        using var invalidProvider = new FileProviderBuilder().Mount("/home", _ => null!).Build(services);
+        Assert.Throws<InvalidOperationException>(() => invalidProvider.GetFileInfo("/home/file.txt"));
+        using var providerWithoutServices = new FileProviderBuilder().Mount("/home", _ => new TestProvider()).Build();
+        Assert.Throws<InvalidOperationException>(() => providerWithoutServices.GetFileInfo("/home/file.txt"));
+    }
+
+    [Fact]
+    public void FactoryResultsAreDisposedOnlyWhenCreatedAndFailuresSurfaceOnUse()
+    {
+        using var services = new ServiceCollection().BuildServiceProvider();
+        var owned = new TestProvider();
+        using (var provider = new FileProviderBuilder().Mount("/home", _ => owned).Build(services))
+        {
+            Assert.False(owned.Disposed);
+            Assert.False(provider.GetFileInfo("/home/file.txt").Exists);
+            Assert.False(owned.Disposed);
+        }
+        Assert.True(owned.Disposed);
+
+        var createdBeforeFailure = new TestProvider();
+        using var providerWithFailingMounts = new FileProviderBuilder()
+            .Mount("/first", _ => createdBeforeFailure)
+            .Mount("/second", _ => throw new InvalidOperationException("factory failed"))
+            .Build(services);
+        Assert.False(providerWithFailingMounts.GetFileInfo("/first/file.txt").Exists);
+        Assert.False(createdBeforeFailure.Disposed);
+        var error = Assert.Throws<InvalidOperationException>(() => providerWithFailingMounts.GetFileInfo("/second/file.txt"));
+        Assert.Equal("factory failed", error.Message);
+        providerWithFailingMounts.Dispose();
+        Assert.True(createdBeforeFailure.Disposed);
+    }
+
+    private static string Read(IFileInfo file)
+    {
+        Assert.True(file.Exists);
+        using var reader = new StreamReader(file.CreateReadStream());
+        return reader.ReadToEnd();
+    }
+
+    private sealed class TestProvider : IFileProvider, IDisposable
+    {
+        public CancellationTokenSource Change { get; } = new();
+        public string? Filter { get; private set; }
+        public bool Disposed { get; private set; }
+        public IFileInfo GetFileInfo(string subpath) => new NotFoundFileInfo(subpath);
+        public IDirectoryContents GetDirectoryContents(string subpath) => NotFoundDirectoryContents.Singleton;
+        public IChangeToken Watch(string filter)
+        {
+            Filter = filter;
+            return new CancellationChangeToken(Change.Token);
+        }
+        public void Dispose()
+        {
+            Disposed = true;
+            Change.Dispose();
+        }
+    }
+}
