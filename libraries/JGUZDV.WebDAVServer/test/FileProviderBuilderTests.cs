@@ -69,6 +69,31 @@ public class FileProviderBuilderTests
     }
 
     [Fact]
+    public void ScopedWebDAVFileProviderWritesToWritableMount()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "webdav-" + Guid.NewGuid());
+        Directory.CreateDirectory(root);
+        try
+        {
+            var services = new ServiceCollection();
+            services.AddFileProviders().MountWritablePhysicalDirectory("/home", root);
+            using var serviceProvider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+            using var scope = serviceProvider.CreateScope();
+            var provider = scope.ServiceProvider.GetRequiredService<WebDAVFileProvider>();
+            using (var stream = provider.CreateWriteStream("/home/notes.txt"))
+            using (var writer = new StreamWriter(stream))
+                writer.Write("created");
+
+            Assert.Equal("created", File.ReadAllText(Path.Combine(root, "notes.txt")));
+            Assert.Equal("created", Read(provider.GetFileInfo("/home/notes.txt")));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
     public void NestedMountsOverrideBackingEntriesAndMergeVirtualParents()
     {
         var root = Path.Combine(Path.GetTempPath(), "webdav-" + Guid.NewGuid());
@@ -175,9 +200,7 @@ public class FileProviderBuilderTests
         Assert.Empty(createdMounts);
         Assert.Same(existingProvider, firstScope.ServiceProvider.GetRequiredService<IFileProvider>());
         Assert.Same(first, firstScope.ServiceProvider.GetRequiredService<WebDAVFileProvider>());
-        Assert.Same(
-            firstScope.ServiceProvider.GetRequiredService<MountedFileProvider>(),
-            firstScope.ServiceProvider.GetRequiredService<IWritableFileProvider>());
+        
         Assert.NotSame(first, second);
         Assert.True(first.GetFileInfo("/owned").IsDirectory);
         Assert.Equal(new[] { "home", "owned" }, first.GetDirectoryContents("/").Select(x => x.Name).Order().ToArray());

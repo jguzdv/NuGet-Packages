@@ -1,6 +1,7 @@
 using System.Net;
 using JGUZDV.WebDAVServer.AspNetCore;
 using JGUZDV.WebDAVServer.AspNetCore.Endpoints;
+using JGUZDV.WebDAVServer.FileProviders;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
@@ -113,7 +114,7 @@ public class WebDAVPathTests
         foreach (var path in paths)
         {
             using var response = await client.GetAsync(CreateUri(app, "/dav/" + path));
-            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.True(response.StatusCode == HttpStatusCode.BadRequest, $"{path}: expected BadRequest, got {response.StatusCode}");
         }
     }
 
@@ -126,11 +127,19 @@ public class WebDAVPathTests
 
         foreach (var method in methods)
         {
-            foreach (var path in new[] { "", "/a//b/../file%20name", "/%2e%2e/file" })
+            foreach (var path in new[] { "", "/a//b/../file%20name", "/a%5Cfile" })
             {
                 using var request = new HttpRequestMessage(new HttpMethod(method), CreateUri(app, "/webdav" + path));
+                if (method == "PROPPATCH")
+                    request.Content = new StringContent("<propertyupdate xmlns=\"DAV:\" />", System.Text.Encoding.UTF8, "application/xml");
                 using var response = await client.SendAsync(request);
-                Assert.Equal(path == "/%2e%2e/file" ? HttpStatusCode.BadRequest : HttpStatusCode.OK, response.StatusCode);
+                var expected = path == "/a%5Cfile" ? HttpStatusCode.BadRequest : method switch
+                {
+                    "GET" or "HEAD" => HttpStatusCode.NotFound,
+                    "PROPFIND" => HttpStatusCode.Forbidden,
+                    _ => HttpStatusCode.NotImplemented
+                };
+                Assert.Equal(expected, response.StatusCode);
             }
         }
     }
@@ -143,9 +152,12 @@ public class WebDAVPathTests
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
         builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
+        builder.Services.AddFileProviders();
+        builder.Services.AddWebDAVServer();
         var app = builder.Build();
         app.MapGroup("/dav").MapGet("{**resource}", (WebDAVPath? resource) => resource?.Value ?? string.Empty);
-        app.AddWebDAVServer("/webdav", WebDAVClasses.Class2);
+        app.MapClass1Endpoints("/webdav");
+        app.MapClass2Endpoints("/webdav");
         await app.StartAsync();
         return app;
     }

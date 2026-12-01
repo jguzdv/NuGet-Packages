@@ -1,5 +1,37 @@
 # JGUZDV.WebDAVServer
 
+## WebDAV XML models
+
+`Models\WebDAV` contains the `XmlSerializer` models and `WebDAV.xsd`. The models were originally generated with Xsd.exe and have since been renamed and maintained by hand. Their XML serialization attributes preserve WebDAV element names; they do not themselves validate XML against the schema.
+
+PROPFIND, PROPPATCH, and LOCK endpoints deserialize request bodies into `PropFind`, `PropertyUpdate`, and `LockInfo` respectively, and pass them to the corresponding handler. These types expose `BindAsync`, so they can also be used as parameters in custom minimal API endpoints. Declare the parameter nullable to accept an empty body as null, or non-nullable to reject it with 400. An empty PROPFIND body is passed as null (the handler should treat it as allprop); an empty LOCK body is passed as null for lock refresh. PROPPATCH requires a body. Existing custom implementations of these three handler interfaces must accept the new model argument.
+
+Non-empty bodies must useNon-empty bodies must use `application/xml`, `text/xml`, or a `+xml` media type and are limited to 1 MiB. Malformed XML, an incorrect root element or namespace, a prohibited DTD, or a missing required body returns 400; unsupported media types or character sets return 415 and oversized bodies return 413. Invalid non-empty bodies cause `BindAsync` to throw `BadHttpRequestException` with the corresponding status; applications with exception-handling middleware should preserve that status. A byte-order mark takes precedence over the HTTP charset; without either, the XML declaration determines the encoding. `XmlSerializer` is not schema validation and can ignore unknown elements; handlers remain responsible for validating the request's WebDAV semantics, including choices and required properties.
+
+A handler can return `WebDAVXml.Result(model, StatusCodes.Status207MultiStatus)` for an XML response. It serializes the model as UTF-8 `application/xml`; use the status appropriate to the operation. For example, return a `MultiStatus` for a 207 response or a `Prop` for a successful lock response. The result serializes the supplied model; it does not check whether that model is schema-valid.
+
+## Request handlers and endpoints
+
+Register the handlers before building the application, then map the desired WebDAV classes:
+
+```csharp
+using JGUZDV.WebDAVServer.AspNetCore;
+using JGUZDV.WebDAVServer.AspNetCore.Endpoints;
+using JGUZDV.WebDAVServer.FileProviders;
+
+builder.Services.AddFileProviders().MountPhysicalDirectory("/archive", archivePath);
+builder.Services.AddWebDAVServer();
+var app = builder.Build();
+app.MapClass1Endpoints("/dav");
+app.MapClass2Endpoints("/dav");
+```
+
+Class 1 maps OPTIONS, MKCOL, GET, PUT, DELETE, PROPFIND, PROPPATCH, HEAD, COPY, and MOVE. Class 2 maps LOCK and UNLOCK; map both methods for Class 2 support. Each endpoint resolves its own interface from `JGUZDV.WebDAVServer.AspNetCore.Handlers` (`IOptionsHandler`, `IMkColHandler`, `IGetHandler`, `IPutHandler`, `IDeleteHandler`, `IPropFindHandler`, `IPropPatchHandler`, `IHeadHandler`, `ICopyHandler`, `IMoveHandler`, `ILockHandler`, or `IUnlockHandler`). Its `HandleAsync` method receives the current `HttpContext`, nullable normalized `WebDAVPath`, and request cancellation token, and returns a `Task<IResult>`. The three XML request handlers also receive their deserialized model as described above.
+
+GET and HEAD use the same default handler implementation to serve files through `WebDAVFileProvider`; directories and missing paths return 404. PROPFIND supports depth 0 and 1, allprop, propname, and explicit properties for displayname, resourcetype, getlastmodified, getcontentlength, and getcontenttype. Unknown properties are reported in a 404 propstat. Infinite depth (including an omitted Depth header) is rejected with 403 and `DAV:propfind-finite-depth`. Register a provider using `AddFileProviders` before using these default handlers. The other default handlers remain 501 stubs, including COPY and MOVE; OPTIONS does not yet advertise DAV compliance. Path binding rejects invalid paths with HTTP 400 before invoking a handler.
+
+Handlers are scoped and registered with `TryAddScoped`, so calling `AddWebDAVServer` repeatedly does not duplicate registrations or overwrite custom handlers registered beforehand. To replace one handler, implement its interface and register it before `AddWebDAVServer`, for example `builder.Services.AddScoped<IGetHandler, MyGetHandler>()` (with the handlers namespace imported). Each handler can inject scoped dependencies such as `WebDAVFileProvider`.
+
 ## Normalized endpoint paths
 
 `WebDAVPath` in `JGUZDV.WebDAVServer.AspNetCore` binds directly to minimal API catch-all route parameters:
@@ -42,10 +74,31 @@ services.AddFileProviders()
     .MountWritablePhysicalDirectory("/home", userHomePath);
 ```
 
-Inject `WebDAVFileProvider` for reads and `IWritableFileProvider` for writes from the appropriate scope. The writable interface resolves to the same scoped `MountedFileProvider`; neither registration replaces the general `IFileProvider` service. Each scope builds its own tree on first resolution and disposes it at the end of the scope. Call `AddFileProviders` only once per service collection, and finish configuring the returned builder before resolving services.
+Inject `WebDAVFileProvider` from the appropriate scope for both reads and writes. `IWritableFileProvider` is not registered separately, and these registrations do not replace the general `IFileProvider` service. Each scope builds its own tree on first resolution and disposes it at the end of the scope. Call `AddFileProviders` only once per service collection, and finish configuring the returned builder before resolving services.
 
 Alternatively, call `Build(serviceProvider)` on a builder to create a tree manually. Each mount factory runs when its mount is first used, and a successfully created provider is reused for that tree. Factories receive the service provider passed to `Build`; keep its scope alive while the mounted provider is used. All factory results are owned and disposed by the mounted provider, so factories must return providers created for this tree rather than DI-owned instances. `Build()` works for physical mounts; a factory that requires services fails explicitly when first used unless `Build(serviceProvider)` was used.
 
 Virtual paths use `/`, may have leading or trailing slashes, and are case-sensitive. Dot segments, backslashes, and empty interior segments are rejected. Mounts and virtual directories take precedence over same-named backing entries; nested mounts take precedence over their parent mount. Each `Build` takes a snapshot of the configuration. Dispose the built provider to release every mount provider it has created.
 
-`Watch` conservatively watches every mounted provider and may signal for changes outside the requested filter. Change notifications depend on the mounted providers. `IWritableFileProvider` exposes `CreateWriteStream` for file creation/replacement. `MountedFileProvider` routes that operation only to writable mounts; read-only mounts and virtual directories reject writes. `MountWritablePhysicalDirectory` creates or replaces files under its existing physical directory. Created physical providers are owned by the mounted provider and disposed with it. This does not implement WebDAV endpoints, access control, or per-user resolution.
+`Watch` conservatively watches every mounted provider and may signal for changes outside the requested filter. Change notifications depend on the mounted providers. `IWritableFileProvider` exposes `CreateWriteStream` for file creation/replacement. `MountedFileProvider` routes that operation only to writable mounts; read-only mounts and virtual directories reject writes. `MountWritablePhysicalDirectory` creates or replaces files under its existing physical directory. Created physical providers are owned by the mounted provider and disposed with it. Provider registration does not implement access control or per-user resolution.
+
+## Windows impersonation
+
+On Windows, wrap a mount with `WindowsImpersonatingFileProvider` to run provider creation, file information and directory enumeration, and stream operations under an existing Windows access token:
+
+```csharp
+using JGUZDV.WebDAVServer.FileProviders;
+using Microsoft.Win32.SafeHandles;
+
+// Obtain a suitable token from a trusted authentication mechanism; keep it alive
+// for the lifetime of the mounted provider and all returned streams/enumerators.
+SafeAccessTokenHandle userToken = GetUserToken();
+using var files = new FileProviderBuilder()
+    .Mount("/home", () => new WindowsImpersonatingFileProvider(
+        userToken, () => new WritablePhysicalFileProvider(userHomePath)))
+    .Build();
+```
+
+The caller owns the token; the decorator owns and disposes the provider created by its factory. Dispose streams and enumerators before disposing the token, and do not use returned objects after disposing the decorator. Do not share a user's token or mounted tree between users. The token must have impersonation rights and the access required by the underlying provider; errors propagate to the caller. The decorator does not authenticate users or obtain credentials.
+
+`Watch` is invoked under impersonation, but the returned change token and its callbacks are controlled by the underlying provider and are not an impersonation boundary. Similarly, `PhysicalPath` is just a path: opening it directly bypasses the decorator. Use `CreateReadStream` and `CreateWriteStream` for impersonated file access.
