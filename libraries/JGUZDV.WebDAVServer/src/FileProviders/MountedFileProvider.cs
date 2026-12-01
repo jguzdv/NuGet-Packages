@@ -40,7 +40,17 @@ public sealed class MountedFileProvider : IFileProvider, IWritableFileProvider, 
         }
 
         var (provider, relativePath) = FindMount(path);
-        return provider?.GetFileInfo(relativePath) ?? new NotFoundFileInfo(path);
+        if (provider is null)
+            return new NotFoundFileInfo(path);
+        var info = provider.GetFileInfo(relativePath);
+        if (info.Exists || relativePath.Length == 0 || !provider.GetDirectoryContents(relativePath).Exists)
+            return info;
+
+        var separator = relativePath.LastIndexOf('/');
+        var parent = separator < 0 ? string.Empty : relativePath[..separator];
+        var name = relativePath[(separator + 1)..];
+        return provider.GetDirectoryContents(parent)
+            .FirstOrDefault(entry => entry.IsDirectory && string.Equals(entry.Name, name, StringComparison.Ordinal)) ?? info;
     }
 
     /// <inheritdoc />
@@ -57,6 +67,21 @@ public sealed class MountedFileProvider : IFileProvider, IWritableFileProvider, 
             throw new NotSupportedException($"The mounted provider for '{path}' does not support writes.");
 
         return writableProvider.CreateWriteStream(relativePath, fileMode);
+    }
+
+    /// <inheritdoc />
+    public DirectoryCreationResult CreateDirectory(string subpath)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (!VirtualPath.TryNormalize(subpath, out var path))
+            throw new ArgumentException("The directory path is invalid.", nameof(subpath));
+        if (_directories.Contains(path))
+            return DirectoryCreationResult.AlreadyExists;
+
+        var (provider, relativePath) = FindMount(path);
+        if (provider is not IWritableFileProvider writable)
+            return DirectoryCreationResult.Forbidden;
+        return writable.CreateDirectory(relativePath);
     }
 
     /// <inheritdoc />

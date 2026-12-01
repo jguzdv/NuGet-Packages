@@ -3,7 +3,7 @@ using Microsoft.Extensions.FileProviders;
 namespace JGUZDV.WebDAVServer.FileProviders;
 
 /// <summary>
-/// A physical file provider that also supports creating and replacing files.
+/// A physical file provider that also supports creating files and directories.
 /// </summary>
 public sealed class WritablePhysicalFileProvider : PhysicalFileProvider, IWritableFileProvider
 {
@@ -35,5 +35,46 @@ public sealed class WritablePhysicalFileProvider : PhysicalFileProvider, IWritab
         }
 
         return new FileStream(fileInfo.PhysicalPath, fileMode, FileAccess.Write, FileShare.None);
+    }
+
+    /// <inheritdoc />
+    public DirectoryCreationResult CreateDirectory(string subpath)
+    {
+        var target = GetFileInfo(subpath);
+        if (target.Exists || target.IsDirectory)
+        {
+            return DirectoryCreationResult.AlreadyExists;
+        }
+
+        if (target.PhysicalPath is null)
+        {
+            return DirectoryCreationResult.Forbidden;
+        }
+
+        var separator = subpath.LastIndexOf('/');
+        var parentPath = separator < 0 ? string.Empty : subpath[..separator];
+
+        if (!GetDirectoryContents(parentPath).Exists)
+        {
+            return DirectoryCreationResult.ParentNotFound;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(target.PhysicalPath);
+            return DirectoryCreationResult.Created;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return DirectoryCreationResult.Forbidden;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return DirectoryCreationResult.ParentNotFound;
+        }
+        catch (IOException) when (GetFileInfo(subpath).Exists || GetDirectoryContents(subpath).Exists)
+        {
+            return DirectoryCreationResult.AlreadyExists;
+        }
     }
 }

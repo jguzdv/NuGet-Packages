@@ -69,6 +69,35 @@ public class FileProviderBuilderTests
     }
 
     [Fact]
+    public void WritableProviderCreatesDirectoriesAndEnforcesParentAndMountRules()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "webdav-" + Guid.NewGuid());
+        Directory.CreateDirectory(root);
+        try
+        {
+            using var provider = new FileProviderBuilder()
+                .MountWritablePhysicalDirectory("/home", root)
+                .MountPhysicalDirectory("/readonly", root)
+                .Build();
+            Assert.Equal(DirectoryCreationResult.Created, provider.CreateDirectory("home/folder"));
+            Assert.True(provider.GetFileInfo("home/folder").IsDirectory);
+            Assert.True(provider.GetFileInfo("home/folder").Exists);
+            Assert.Equal(DirectoryCreationResult.AlreadyExists, provider.CreateDirectory("home/folder"));
+            Assert.Equal(DirectoryCreationResult.AlreadyExists, provider.CreateDirectory("home"));
+            Assert.Equal(DirectoryCreationResult.ParentNotFound, provider.CreateDirectory("home/missing/child"));
+            Assert.False(Directory.Exists(Path.Combine(root, "missing")));
+            Assert.Equal(DirectoryCreationResult.Forbidden, provider.CreateDirectory("readonly/new"));
+            Assert.Throws<ArgumentException>(() => provider.CreateDirectory("home/../escape"));
+            provider.Dispose();
+            Assert.Throws<ObjectDisposedException>(() => provider.CreateDirectory("home/new"));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
     public void ScopedWebDAVFileProviderWritesToWritableMount()
     {
         var root = Path.Combine(Path.GetTempPath(), "webdav-" + Guid.NewGuid());

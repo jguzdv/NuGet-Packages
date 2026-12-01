@@ -46,6 +46,8 @@ public class WindowsImpersonatingFileProviderTests
         }
         Assert.Equal(FileMode.Create, backing.Mode);
         Assert.Equal(new byte[] { 4, 5 }, backing.Written);
+        Assert.Equal(DirectoryCreationResult.Created, provider.CreateDirectory("directory"));
+        Assert.Equal("directory", backing.CreatedDirectory);
         Assert.Throws<InvalidOperationException>(() => provider.GetFileInfo("error"));
         using var after = WindowsIdentity.GetCurrent(true);
         Assert.Equal(before?.User, after?.User);
@@ -74,6 +76,9 @@ public class WindowsImpersonatingFileProviderTests
             var entry = Assert.Single(files.GetDirectoryContents("home"));
             using var reader = new StreamReader(entry.CreateReadStream());
             Assert.Equal("hello", reader.ReadToEnd());
+            Assert.Equal(DirectoryCreationResult.Created, files.CreateDirectory("home/directory"));
+            Assert.True(Directory.Exists(Path.Combine(root, "directory")));
+            Assert.True(files.GetFileInfo("home/directory").IsDirectory);
         }
         finally
         {
@@ -111,6 +116,7 @@ public class WindowsImpersonatingFileProviderTests
         Assert.Throws<InvalidOperationException>(() => new WindowsImpersonatingFileProvider(identity.AccessToken, () => null!));
         using var provider = new WindowsImpersonatingFileProvider(identity.AccessToken, () => new NullFileProvider());
         Assert.Throws<NotSupportedException>(() => provider.CreateWriteStream("file"));
+        Assert.Equal(DirectoryCreationResult.Forbidden, provider.CreateDirectory("directory"));
     }
 
     [SupportedOSPlatform("windows")]
@@ -125,6 +131,7 @@ public class WindowsImpersonatingFileProviderTests
     {
         public FileMode Mode { get; private set; }
         public byte[]? Written { get; private set; }
+        public string? CreatedDirectory { get; private set; }
         public bool Disposed { get; private set; }
         public IFileInfo GetFileInfo(string subpath)
         {
@@ -148,6 +155,12 @@ public class WindowsImpersonatingFileProviderTests
             AssertImpersonating();
             Mode = fileMode;
             return new CheckedStream([], bytes => Written = bytes);
+        }
+        public DirectoryCreationResult CreateDirectory(string subpath)
+        {
+            AssertImpersonating();
+            CreatedDirectory = subpath;
+            return DirectoryCreationResult.Created;
         }
         public void Dispose()
         {

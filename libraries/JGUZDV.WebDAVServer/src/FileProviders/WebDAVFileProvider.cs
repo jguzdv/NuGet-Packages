@@ -26,4 +26,7 @@ public sealed class WebDAVFileProvider : IFileProvider, IWritableFileProvider
 
     /// <inheritdoc />
     public Stream CreateWriteStream(string subpath, FileMode fileMode = FileMode.CreateNew) => ((IWritableFileProvider)_provider).CreateWriteStream(subpath, fileMode);
+
+    /// <inheritdoc />
+    public DirectoryCreationResult CreateDirectory(string subpath) => _provider.CreateDirectory(subpath);
 }

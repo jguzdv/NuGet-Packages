@@ -45,6 +45,12 @@ public sealed class WindowsImpersonatingFileProvider : IFileProvider, IWritableF
         return new ImpersonatingStream(this, writable.CreateWriteStream(subpath, fileMode));
     });
 
+    /// <inheritdoc />
+    public DirectoryCreationResult CreateDirectory(string subpath) => Run(() =>
+        _provider is IWritableFileProvider writable
+            ? writable.CreateDirectory(subpath)
+            : DirectoryCreationResult.Forbidden);
+
     /// <summary>Disposes the wrapped provider under impersonation. The access token is not disposed.</summary>
     public void Dispose()
     {
