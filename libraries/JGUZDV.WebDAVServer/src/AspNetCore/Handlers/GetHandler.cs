@@ -10,9 +10,15 @@ public sealed class GetHandler(WebDAVFileProvider provider) : IGetHandler, IHead
 {
     private static readonly FileExtensionContentTypeProvider ContentTypes = new();
 
+    /// <summary>Returns the resource at the specified path.</summary>
+    /// <param name="path">The decoded resource path.</param>
+    /// <param name="headers">The parsed GET request headers.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    /// <returns>The HTTP result for the GET request.</returns>
     public Task<IResult> HandleAsync(WebDAVPath path, GetHeaders headers, CancellationToken cancellationToken)
         => HandleAsync(path, cancellationToken);
 
+    /// <inheritdoc />
     public Task<IResult> HandleAsync(WebDAVPath path, HeadHeaders headers, CancellationToken cancellationToken)
         => HandleAsync(path, cancellationToken);
 

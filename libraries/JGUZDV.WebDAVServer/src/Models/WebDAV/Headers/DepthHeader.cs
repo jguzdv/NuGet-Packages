@@ -3,8 +3,11 @@ namespace JGUZDV.WebDAVServer.Models.WebDAV.Headers;
 /// <summary>Values of the WebDAV Depth request header.</summary>
 public enum DepthHeader
 {
+    /// <summary>Applies only to the resource itself.</summary>
     Zero,
+    /// <summary>Applies to the resource and its immediate members.</summary>
     One,
+    /// <summary>Applies to the resource and all descendants.</summary>
     Infinity
 }
 

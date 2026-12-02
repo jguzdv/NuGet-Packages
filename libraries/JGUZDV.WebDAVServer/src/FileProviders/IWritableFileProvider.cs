@@ -23,8 +23,12 @@ public interface IWritableFileProvider : IFileProvider
 /// <summary>The outcome of a directory creation attempt.</summary>
 public enum DirectoryCreationResult
 {
+    /// <summary>The directory was created.</summary>
     Created,
+    /// <summary>The directory already exists.</summary>
     AlreadyExists,
+    /// <summary>The parent directory does not exist.</summary>
     ParentNotFound,
+    /// <summary>The provider does not allow creating the directory.</summary>
     Forbidden
 }

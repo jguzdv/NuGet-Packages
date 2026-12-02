@@ -7,6 +7,7 @@ namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 /// <summary>Creates collections in writable mounted providers.</summary>
 public sealed class MkColHandler(WebDAVFileProvider provider) : IMkColHandler
 {
+    /// <inheritdoc />
     public async Task<IResult> HandleAsync(WebDAVPath path, Stream body, MkColHeaders headers, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

@@ -9,6 +9,7 @@ namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 /// <summary>Creates or replaces files in writable mounted providers.</summary>
 public sealed class PutHandler(WebDAVFileProvider provider) : IPutHandler
 {
+    /// <inheritdoc />
     public async Task<IResult> HandleAsync(WebDAVPath path, Stream body, PutHeaders headers, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

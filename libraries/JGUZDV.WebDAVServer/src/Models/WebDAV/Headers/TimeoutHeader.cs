@@ -8,8 +8,13 @@ public sealed class TimeoutHeader
 {
     private TimeoutHeader(IReadOnlyList<TimeoutPreference> values) => Values = values;
 
+    /// <summary>Gets the timeout preferences in the order supplied by the client.</summary>
     public IReadOnlyList<TimeoutPreference> Values { get; }
 
+    /// <summary>Parses an ordered Timeout header value list.</summary>
+    /// <param name="input">The raw header values.</param>
+    /// <param name="header">The parsed preferences when parsing succeeds; otherwise null.</param>
+    /// <returns>true when all values are valid timeout preferences; otherwise false.</returns>
     public static bool TryParse(StringValues input, out TimeoutHeader? header)
     {
         header = null;

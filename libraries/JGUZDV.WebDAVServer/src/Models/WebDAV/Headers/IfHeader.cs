@@ -7,6 +7,7 @@ public sealed class IfHeader
 {
     private IfHeader(IReadOnlyList<IfHeaderList> lists) => Lists = lists;
 
+    /// <summary>Gets the alternative condition lists parsed from the header.</summary>
     public IReadOnlyList<IfHeaderList> Lists { get; }
 
     /// <summary>Parses tagged or untagged condition lists without resolving resource URIs.</summary>

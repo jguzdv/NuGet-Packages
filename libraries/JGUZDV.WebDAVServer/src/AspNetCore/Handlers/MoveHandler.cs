@@ -7,6 +7,7 @@ namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 /// <summary>Moves resources through the configured provider.</summary>
 public sealed class MoveHandler(WebDAVFileProvider provider) : IMoveHandler
 {
+    /// <inheritdoc />
     public Task<IResult> HandleAsync(WebDAVPath path, Stream body, MoveHeaders headers, CancellationToken cancellationToken)
         => TransferHandler.HandleAsync(provider, path, body, headers, TransferType.Move, cancellationToken);
 }

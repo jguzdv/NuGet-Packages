@@ -4,6 +4,7 @@ using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
 
 namespace JGUZDV.WebDAVServer.AspNetCore.Endpoints;
 
+/// <summary>Maps WebDAV class 1 methods, which do not require locking.</summary>
 public static class Class1Endpoints
 {
     extension(IEndpointRouteBuilder builder)
