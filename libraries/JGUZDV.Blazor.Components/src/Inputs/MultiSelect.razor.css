@@ -12,6 +12,10 @@
     animation-fill-mode: forwards;
 }
 
+.multi-select-overlay:not(:popover-open) {
+    display: none;
+}
+
 @keyframes fadeOut {
     0% {
         opacity: 1;

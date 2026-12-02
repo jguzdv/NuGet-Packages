@@ -40,7 +40,7 @@
 
     @if (UseOverlayMode || _isOpen)
     {
-        <div id="@(UseOverlayMode ? $"ms-overlay-{_id}" : null)" popover="@(UseOverlayMode ? "auto" : null)" class="@(UseOverlayMode ? "multi-select-overlay fade-in overflow-auto bg-body border px-2 py-1" : null)">
+        <div id="@(UseOverlayMode ? $"ms-overlay-{_id}" : null)" popover="@(UseOverlayMode ? "auto" : null)" class="@(UseOverlayMode ? $"multi-select-overlay fade-in overflow-auto bg-body border {HostClass ?? "px-2 py-1"}" : null)">
             @if (!UseSingleSelectionMode && Values!.Any())
             {
                 <div class="d-flex gap-2 flex-wrap my-2">
