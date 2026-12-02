@@ -11,14 +11,17 @@ export function preventArrowKeyScrolling(element) {
         }
     });
 }
-export function scrollToActiveItem(element, index) {
+export function scrollToActiveItem(element, index, lastIndex) {
     if (!element)
         return;
-    if (index == 0) {
-        const popover = element.closest(".multi-select-overlay");
-        if (popover) {
+    const popover = element.closest(".multi-select-overlay");
+    if (popover) {
+        if (index == 0) {
             popover.scrollTop = 0;
             return;
+        }
+        if (index == lastIndex) {
+            popover.scrollTop = popover.scrollHeight;
         }
     }
     const activeItem = element.querySelector(".keyboard-active");

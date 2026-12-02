@@ -16,16 +16,21 @@ export function preventArrowKeyScrolling(element: HTMLElement | null): void {
     });
 }
 
-export function scrollToActiveItem(element: HTMLElement, index: number) {
+export function scrollToActiveItem(element: HTMLElement, index: number, lastIndex: number) {
+
     if (!element) return;
 
-    if (index == 0) {
-        const popover = element.closest<HTMLElement>(".multi-select-overlay");
+    const popover = element.closest<HTMLElement>(".multi-select-overlay");
 
-        if (popover) {
+    if (popover) {
+        if (index == 0) {
             popover.scrollTop = 0;
             return;
         }
+
+        if (index == lastIndex) {
+            popover.scrollTop = popover.scrollHeight
+            }
     }
 
     const activeItem = element.querySelector(".keyboard-active");
