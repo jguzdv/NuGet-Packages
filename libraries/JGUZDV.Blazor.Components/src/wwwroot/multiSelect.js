@@ -11,11 +11,28 @@ export function preventArrowKeyScrolling(element) {
         }
     });
 }
-export function scrollToActiveItem(element) {
+export function scrollToActiveItem(element, index) {
     if (!element)
         return;
+    if (index == 0) {
+        const popover = element.closest(".multi-select-overlay");
+        if (popover) {
+            popover.scrollTop = 0;
+            return;
+        }
+    }
     const activeItem = element.querySelector(".keyboard-active");
     activeItem?.scrollIntoView({
         block: "nearest"
+    });
+}
+export function resetScrollOnOpen(element) {
+    const popover = element.closest(".multi-select-overlay");
+    if (!popover)
+        return;
+    popover.addEventListener("toggle", () => {
+        if (popover.matches(":popover-open")) {
+            popover.scrollTop = 0;
+        }
     });
 }
