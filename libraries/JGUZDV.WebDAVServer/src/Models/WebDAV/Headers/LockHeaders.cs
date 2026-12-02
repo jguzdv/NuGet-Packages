@@ -9,7 +9,10 @@ public sealed class LockHeaders : ConditionalRequestHeaders
         if (request.Headers.TryGetValue("Timeout", out var values))
         {
             if (!TimeoutHeader.TryParse(values, out var timeout))
+            {
                 throw new BadHttpRequestException("Invalid Timeout header.");
+            }
+
             Timeout = timeout;
         }
     }

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Runtime.Versioning;
 using System.Security.Principal;
+
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Primitives;
 using Microsoft.Win32.SafeHandles;
@@ -22,7 +23,9 @@ public sealed class WindowsImpersonatingFileProvider : IFileProvider, IWritableF
         ArgumentNullException.ThrowIfNull(token);
         ArgumentNullException.ThrowIfNull(factory);
         if (token.IsInvalid || token.IsClosed)
+        {
             throw new ArgumentException("The access token must be valid and open.", nameof(token));
+        }
 
         _token = token;
         _provider = WindowsIdentity.RunImpersonated(token, () => factory() ?? throw new InvalidOperationException("The provider factory returned null."));
@@ -41,7 +44,10 @@ public sealed class WindowsImpersonatingFileProvider : IFileProvider, IWritableF
     public Stream CreateWriteStream(string subpath, FileMode fileMode = FileMode.CreateNew) => Run(() =>
     {
         if (_provider is not IWritableFileProvider writable)
+        {
             throw new NotSupportedException("The wrapped provider does not support writes.");
+        }
+
         return new ImpersonatingStream(this, writable.CreateWriteStream(subpath, fileMode));
     });
 
@@ -51,11 +57,24 @@ public sealed class WindowsImpersonatingFileProvider : IFileProvider, IWritableF
             ? writable.CreateDirectory(subpath)
             : DirectoryCreationResult.Forbidden);
 
+    /// <inheritdoc />
+    public void Delete(string subpath) => Run(() =>
+    {
+        if (_provider is not IWritableFileProvider writable)
+        {
+            throw new NotSupportedException("The wrapped provider does not support deletion.");
+        }
+
+        writable.Delete(subpath);
+    });
+
     /// <summary>Disposes the wrapped provider under impersonation. The access token is not disposed.</summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0 && _provider is IDisposable disposable)
+        {
             WindowsIdentity.RunImpersonated(_token, disposable.Dispose);
+        }
     }
 
     private T Run<T>(Func<T> action)
@@ -132,7 +151,10 @@ public sealed class WindowsImpersonatingFileProvider : IFileProvider, IWritableF
         protected override void Dispose(bool disposing)
         {
             if (disposing)
+            {
                 WindowsIdentity.RunImpersonated(owner._token, inner.Dispose);
+            }
+
             base.Dispose(disposing);
         }
         public override async ValueTask DisposeAsync()

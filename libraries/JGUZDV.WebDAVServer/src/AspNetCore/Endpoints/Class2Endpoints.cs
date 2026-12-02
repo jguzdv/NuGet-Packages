@@ -1,4 +1,4 @@
-﻿using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
+using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
 using JGUZDV.WebDAVServer.Models.WebDAV;
 using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
 
@@ -16,17 +16,17 @@ namespace JGUZDV.WebDAVServer.AspNetCore.Endpoints
                 var class2 = builder.MapGroup(prefix)
                     .ExcludeFromDescription();
 
-                class2.MapMethods("{**path}", ["LOCK"], LockAsync);
-                class2.MapMethods("{**path}", ["UNLOCK"], UnlockAsync);
+                class2.MapMethods("{**path=/}", ["LOCK"], LockAsync);
+                class2.MapMethods("{**path=/}", ["UNLOCK"], UnlockAsync);
 
                 return builder;
             }
 
-            private static Task<IResult> LockAsync(HttpContext context, WebDAVPath? path, LockInfo? body, LockHeaders headers, ILockHandler handler, CancellationToken cancellationToken)
-                => handler.HandleAsync(context, path, body, headers, cancellationToken);
+            private static Task<IResult> LockAsync(WebDAVPath path, LockInfo? body, LockHeaders headers, ILockHandler handler, CancellationToken cancellationToken)
+                => handler.HandleAsync(path, body, headers, cancellationToken);
 
-            private static Task<IResult> UnlockAsync(HttpContext context, WebDAVPath? path, UnlockHeaders headers, IUnlockHandler handler, CancellationToken cancellationToken)
-                => handler.HandleAsync(context, path, headers, cancellationToken);
+            private static Task<IResult> UnlockAsync(WebDAVPath path, UnlockHeaders headers, IUnlockHandler handler, CancellationToken cancellationToken)
+                => handler.HandleAsync(path, headers, cancellationToken);
         }
     }
 }

@@ -42,13 +42,19 @@ public class WebDAVXmlTests
         Assert.Equal("urn:custom", requested.Any[0].NamespaceURI);
 
         using (var result = await SendAsync(client, "PROPPATCH", "<propertyupdate xmlns=\"DAV:\" xmlns:c=\"urn:custom\"><set><prop><c:color>blue</c:color></prop></set><remove><prop><c:old/></prop></remove></propertyupdate>"))
+        {
             Assert.Equal(HttpStatusCode.Accepted, result.StatusCode);
+        }
+
         var update = Assert.IsType<PropertyUpdate>(handler.LastRequest);
         Assert.Equal("blue", Assert.Single(Assert.IsType<PropSet>(update.Items![0]).Prop!.Any!).InnerText);
         Assert.Equal("old", Assert.Single(Assert.IsType<PropRemove>(update.Items[1]).Prop!.Any!).LocalName);
 
         using (var result = await SendAsync(client, "LOCK", "<lockinfo xmlns=\"DAV:\"><lockscope><exclusive/></lockscope><locktype><write/></locktype><owner><href>user</href></owner></lockinfo>"))
+        {
             Assert.Equal(HttpStatusCode.Accepted, result.StatusCode);
+        }
+
         var lockRequest = Assert.IsType<LockInfo>(handler.LastRequest);
         Assert.Equal(LockScopeChoice.Exclusive, lockRequest.LockScope!.ItemElementName);
         Assert.Equal("user", lockRequest.Owner!.InnerText);
@@ -149,6 +155,30 @@ public class WebDAVXmlTests
         Assert.Equal("application/xml; charset=utf-8", context.Response.ContentType);
     }
 
+    [Fact]
+    public async Task ErrorResultSerializesSuppliedConditionAndStatus()
+    {
+        var context = new DefaultHttpContext();
+        using var body = new MemoryStream();
+        context.Response.Body = body;
+        var error = new Error
+        {
+            Items = [new ErrorLockTokenSubmitted { Hrefs = ["/locked"] }],
+            ItemsElementName = [ErrorChoice.LockTokenSubmitted]
+        };
+
+        await WebDAVErrorResult.Create(error, StatusCodes.Status423Locked).ExecuteAsync(context);
+
+        Assert.Equal(StatusCodes.Status423Locked, context.Response.StatusCode);
+        Assert.Equal("application/xml; charset=utf-8", context.Response.ContentType);
+        Assert.Equal(body.Length, context.Response.ContentLength);
+        body.Position = 0;
+        var document = XDocument.Load(body);
+        XNamespace dav = "DAV:";
+        Assert.Equal(dav + "error", document.Root!.Name);
+        Assert.Equal("/locked", document.Root.Element(dav + "lock-token-submitted")!.Element(dav + "href")!.Value);
+    }
+
     [Theory]
     [InlineData("propfind", "<propfind xmlns=\"DAV:\"><propname/></propfind>")]
     [InlineData("propertyupdate", "<propertyupdate xmlns=\"DAV:\"><set><prop/></set></propertyupdate>")]
@@ -176,7 +206,10 @@ public class WebDAVXmlTests
             using var empty = await client.PostAsync($"/{kind}/{name}", null);
             Assert.Equal(kind == "optional" ? HttpStatusCode.OK : HttpStatusCode.BadRequest, empty.StatusCode);
             if (kind == "optional")
+            {
                 Assert.Equal("empty", await empty.Content.ReadAsStringAsync());
+            }
+
             using var malformed = await client.PostAsync($"/{kind}/{name}", new StringContent("<broken", Encoding.UTF8, "application/xml"));
             Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
             using var wrongMediaType = await client.PostAsync($"/{kind}/{name}", new StringContent(xml, Encoding.UTF8, "application/json"));
@@ -215,7 +248,10 @@ public class WebDAVXmlTests
     {
         using var request = new HttpRequestMessage(new HttpMethod(method), "/dav/file");
         if (xml is not null)
+        {
             request.Content = new StringContent(xml, Encoding.UTF8, mediaType);
+        }
+
         return await client.SendAsync(request);
     }
 
@@ -224,26 +260,29 @@ public class WebDAVXmlTests
         public object? LastRequest { get; private set; }
         public int Calls { get; private set; }
 
-        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
+        public Task<IResult> HandleAsync(WebDAVPath path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
         {
             LastRequest = request;
             Calls++;
             if (request is null)
+            {
                 return Task.FromResult(Results.Accepted());
+            }
+
             return Task.FromResult(WebDAVXml.Result(new MultiStatus
             {
                 Responses = [new Response { Href = "/file", Items = ["HTTP/1.1 200 OK"], ItemsElementName = [ResponseChoice.Status] }]
             }, StatusCodes.Status207MultiStatus));
         }
 
-        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, PropertyUpdate request, PropPatchHeaders headers, CancellationToken cancellationToken)
+        public Task<IResult> HandleAsync(WebDAVPath path, PropertyUpdate request, PropPatchHeaders headers, CancellationToken cancellationToken)
         {
             LastRequest = request;
             Calls++;
             return Task.FromResult(Results.Accepted());
         }
 
-        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, LockInfo? request, LockHeaders headers, CancellationToken cancellationToken)
+        public Task<IResult> HandleAsync(WebDAVPath path, LockInfo? request, LockHeaders headers, CancellationToken cancellationToken)
         {
             LastRequest = request;
             Calls++;

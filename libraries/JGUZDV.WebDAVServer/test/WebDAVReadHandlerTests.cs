@@ -2,9 +2,11 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Xml.Linq;
+
 using JGUZDV.WebDAVServer.AspNetCore;
 using JGUZDV.WebDAVServer.AspNetCore.Endpoints;
 using JGUZDV.WebDAVServer.FileProviders;
+
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,7 +29,7 @@ public class WebDAVReadHandlerTests
             var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
             builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
             builder.Logging.ClearProviders();
-            builder.Services.AddFileProviders().MountPhysicalDirectory("/mounted", root).AddDirectory("/empty");
+            builder.Services.AddFileProviders().MountPhysicalDirectory("/mounted", root).Mount("/empty", () => new FileProviderBuilder().Build());
             builder.Services.AddWebDAVServer();
             await using var app = builder.Build();
             app.MapClass1Endpoints("/dav");
@@ -82,9 +84,18 @@ public class WebDAVReadHandlerTests
             Assert.Contains(rootXml.Descendants(dav + "href"), element => element.Value == "/dav/empty/");
             using var missing = await PropFindAsync(client, "/dav/missing", "0", null, token);
             Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
-            using var infinite = await PropFindAsync(client, "/dav", null, null, token);
-            Assert.Equal(HttpStatusCode.Forbidden, infinite.StatusCode);
-            Assert.NotNull(XDocument.Parse(await infinite.Content.ReadAsStringAsync(token)).Descendants(dav + "propfind-finite-depth").Single());
+            foreach (var depth in new string?[] { null, "infinity" })
+            {
+                using var infinite = await PropFindAsync(client, "/dav", depth, null, token);
+                Assert.Equal(HttpStatusCode.Forbidden, infinite.StatusCode);
+                Assert.Equal("application/xml", infinite.Content.Headers.ContentType!.MediaType);
+                Assert.Equal("utf-8", infinite.Content.Headers.ContentType.CharSet);
+                var error = XDocument.Parse(await infinite.Content.ReadAsStringAsync(token));
+                Assert.Equal(dav + "error", error.Root!.Name);
+                var condition = Assert.Single(error.Root.Elements());
+                Assert.Equal(dav + "propfind-finite-depth", condition.Name);
+                Assert.Empty(condition.Elements());
+            }
             using var invalid = await PropFindAsync(client, "/dav", "2", null, token);
             Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
             using var invalidBody = await PropFindAsync(client, "/dav", "0", "<propfind xmlns=\"DAV:\"><allprop/><propname/></propfind>", token);
@@ -140,9 +151,15 @@ public class WebDAVReadHandlerTests
     {
         using var request = new HttpRequestMessage(new HttpMethod("PROPFIND"), path);
         if (depth is not null)
+        {
             request.Headers.Add("Depth", depth);
+        }
+
         if (body is not null)
+        {
             request.Content = new StringContent(body, Encoding.UTF8, "application/xml");
+        }
+
         return await client.SendAsync(request, token);
     }
 }

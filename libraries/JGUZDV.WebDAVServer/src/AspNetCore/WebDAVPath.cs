@@ -1,15 +1,16 @@
-using System.Diagnostics.CodeAnalysis;
-
 namespace JGUZDV.WebDAVServer.AspNetCore;
 
 /// <summary>
 /// A decoded, normalized, root-relative WebDAV path that binds to a minimal API catch-all route parameter.
+/// The default value represents the root.
 /// </summary>
-public sealed record WebDAVPath
+public readonly record struct WebDAVPath
 {
+    private readonly string? _value;
+
     private WebDAVPath(string value)
     {
-        Value = value;
+        _value = value.Length == 0 ? null : value;
     }
 
     /// <summary>
@@ -71,7 +72,24 @@ public sealed record WebDAVPath
     /// <summary>
     /// Gets the decoded path without leading, trailing, empty, or dot segments.
     /// </summary>
-    public string Value { get; }
+    public string Value => _value ?? string.Empty;
+
+    /// <summary>
+    /// Gets the parent path, or null if this path represents the root.
+    /// </summary>
+    public WebDAVPath? Parent
+    {
+        get
+        {
+            if (Value.Length == 0)
+            {
+                return null;
+            }
+
+            var separator = Value.LastIndexOf('/');
+            return new WebDAVPath(separator < 0 ? string.Empty : Value[..separator]);
+        }
+    }
 
     /// <inheritdoc />
     public override string ToString() => Value;
@@ -79,9 +97,9 @@ public sealed record WebDAVPath
     /// <summary>
     /// Parses and normalizes a path. Minimal APIs return HTTP 400 when parsing fails.
     /// </summary>
-    public static bool TryParse(string? value, [NotNullWhen(true)] out WebDAVPath? result)
+    public static bool TryParse(string? value, out WebDAVPath result)
     {
-        result = null;
+        result = default;
         if (value is null)
         {
             return false;

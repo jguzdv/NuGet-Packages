@@ -5,5 +5,5 @@ namespace JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
 /// <summary>Handles WebDAV MOVE requests.</summary>
 public interface IMoveHandler
 {
-    Task<IResult> HandleAsync(HttpContext context, WebDAVPath path, MoveHeaders headers, CancellationToken cancellationToken);
+    Task<IResult> HandleAsync(WebDAVPath path, Stream body, MoveHeaders headers, CancellationToken cancellationToken);
 }

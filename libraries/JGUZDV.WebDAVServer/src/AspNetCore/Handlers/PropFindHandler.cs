@@ -15,32 +15,41 @@ public sealed class PropFindHandler(WebDAVFileProvider provider) : IPropFindHand
     private const string Dav = "DAV:";
     private static readonly string[] PropertyNames = ["displayname", "resourcetype", "getlastmodified", "getcontentlength", "getcontenttype"];
 
-    public Task<IResult> HandleAsync(HttpContext context, WebDAVPath path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
+    public Task<IResult> HandleAsync(WebDAVPath path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(Find(context, path, request, headers, cancellationToken));
+        return Task.FromResult(Find(path, request, headers, cancellationToken));
     }
 
-    private IResult Find(HttpContext context, WebDAVPath path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
+    private IResult Find(WebDAVPath path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
     {
         if (headers.Depth == DepthHeader.Infinity)
-            return Results.Text("<?xml version=\"1.0\" encoding=\"utf-8\"?><D:error xmlns:D=\"DAV:\"><D:propfind-finite-depth /></D:error>", "application/xml; charset=utf-8", statusCode: StatusCodes.Status403Forbidden);
+        {
+            return WebDAVErrorResult.PropFindFiniteDepth();
+        }
 
         if (!TrySelectProperties(request, out var selection, out var names))
+        {
             return Results.BadRequest();
+        }
 
         var subpath = path.Value;
         var info = provider.GetFileInfo(subpath);
         if (!info.Exists)
+        {
             return Results.NotFound();
+        }
 
-        var href = (context.Request.PathBase + context.Request.Path).ToUriComponent();
+        var href = headers.RequestHref;
         var responses = new List<Response> { CreateResponse(info, href, selection, names) };
         if (headers.Depth == DepthHeader.One && info.IsDirectory)
         {
             var contents = provider.GetDirectoryContents(subpath);
             if (!contents.Exists)
+            {
                 throw new IOException($"The directory '{subpath}' could not be enumerated.");
+            }
+
             foreach (var child in contents)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -56,11 +65,17 @@ public sealed class PropFindHandler(WebDAVFileProvider provider) : IPropFindHand
         selection = PropFindChoice.AllProp;
         names = [];
         if (request is null)
+        {
             return true;
+        }
+
         var choices = request.ItemsElementName;
         var items = request.Items;
         if (choices is null || items is null || choices.Length != items.Length || choices.Length == 0)
+        {
             return false;
+        }
+
         if (choices.Length == 1 && choices[0] == PropFindChoice.PropName)
         {
             selection = PropFindChoice.PropName;
@@ -76,7 +91,10 @@ public sealed class PropFindHandler(WebDAVFileProvider provider) : IPropFindHand
             (choices.Length == 2 && choices[1] == PropFindChoice.Include && items[1] is Include)))
         {
             if (choices.Length == 2)
+            {
                 names = Names(((Include)items[1]).Any);
+            }
+
             return true;
         }
         return false;
@@ -88,7 +106,10 @@ public sealed class PropFindHandler(WebDAVFileProvider provider) : IPropFindHand
     private static Response CreateResponse(IFileInfo info, string href, PropFindChoice selection, XmlQualifiedName[] requested)
     {
         if (info.IsDirectory && !href.EndsWith('/'))
+        {
             href += "/";
+        }
+
         var document = new XmlDocument();
         var available = PropertyNames.Where(name => !info.IsDirectory || name is not ("getcontentlength" or "getcontenttype"))
             .Select(name => new XmlQualifiedName(name, Dav)).ToArray();
@@ -119,9 +140,15 @@ public sealed class PropFindHandler(WebDAVFileProvider provider) : IPropFindHand
 
         var stats = new List<PropStat>();
         if (found.Count > 0 || missing.Count == 0)
+        {
             stats.Add(new PropStat { Prop = new Prop { Any = found.ToArray() }, Status = "HTTP/1.1 200 OK" });
+        }
+
         if (missing.Count > 0)
+        {
             stats.Add(new PropStat { Prop = new Prop { Any = missing.ToArray() }, Status = "HTTP/1.1 404 Not Found" });
+        }
+
         return new Response
         {
             Href = href,

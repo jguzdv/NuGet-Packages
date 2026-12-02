@@ -1,7 +1,9 @@
 using System.Collections;
 using System.Runtime.Versioning;
 using System.Security.Principal;
+
 using JGUZDV.WebDAVServer.FileProviders;
+
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Primitives;
 
@@ -14,7 +16,9 @@ public class WindowsImpersonatingFileProviderTests
     public async Task DeferredOperationsAndAsyncStreamsRunImpersonated()
     {
         if (!OperatingSystem.IsWindows())
+        {
             return;
+        }
 
         using var identity = WindowsIdentity.GetCurrent();
         using var before = WindowsIdentity.GetCurrent(true);
@@ -48,6 +52,8 @@ public class WindowsImpersonatingFileProviderTests
         Assert.Equal(new byte[] { 4, 5 }, backing.Written);
         Assert.Equal(DirectoryCreationResult.Created, provider.CreateDirectory("directory"));
         Assert.Equal("directory", backing.CreatedDirectory);
+        provider.Delete("file");
+        Assert.Equal("file", backing.DeletedPath);
         Assert.Throws<InvalidOperationException>(() => provider.GetFileInfo("error"));
         using var after = WindowsIdentity.GetCurrent(true);
         Assert.Equal(before?.User, after?.User);
@@ -61,7 +67,9 @@ public class WindowsImpersonatingFileProviderTests
     public void PhysicalMountReadsAndWritesUnderToken()
     {
         if (!OperatingSystem.IsWindows())
+        {
             return;
+        }
 
         var root = Path.Combine(Path.GetTempPath(), "webdav-" + Guid.NewGuid());
         Directory.CreateDirectory(root);
@@ -72,7 +80,10 @@ public class WindowsImpersonatingFileProviderTests
                 .Mount("home", () => new WindowsImpersonatingFileProvider(identity.AccessToken, () => new WritablePhysicalFileProvider(root)))
                 .Build();
             using (var writer = new StreamWriter(files.CreateWriteStream("home/test.txt")))
+            {
                 writer.Write("hello");
+            }
+
             var entry = Assert.Single(files.GetDirectoryContents("home"));
             using var reader = new StreamReader(entry.CreateReadStream());
             Assert.Equal("hello", reader.ReadToEnd());
@@ -90,7 +101,9 @@ public class WindowsImpersonatingFileProviderTests
     public async Task ReturnedResourcesCanBeDisposedAfterProvider()
     {
         if (!OperatingSystem.IsWindows())
+        {
             return;
+        }
 
         using var identity = WindowsIdentity.GetCurrent();
         var backing = new CheckedProvider();
@@ -109,7 +122,9 @@ public class WindowsImpersonatingFileProviderTests
     public void ReadOnlyProvidersRejectWritesAndFactoryFailuresPropagate()
     {
         if (!OperatingSystem.IsWindows())
+        {
             return;
+        }
 
         using var identity = WindowsIdentity.GetCurrent();
         Assert.Throws<InvalidOperationException>(() => new WindowsImpersonatingFileProvider(identity.AccessToken, () => throw new InvalidOperationException("factory failed")));
@@ -132,12 +147,16 @@ public class WindowsImpersonatingFileProviderTests
         public FileMode Mode { get; private set; }
         public byte[]? Written { get; private set; }
         public string? CreatedDirectory { get; private set; }
+        public string? DeletedPath { get; private set; }
         public bool Disposed { get; private set; }
         public IFileInfo GetFileInfo(string subpath)
         {
             AssertImpersonating();
             if (subpath == "error")
+            {
                 throw new InvalidOperationException("error");
+            }
+
             return new CheckedFileInfo();
         }
         public IDirectoryContents GetDirectoryContents(string subpath)
@@ -161,6 +180,11 @@ public class WindowsImpersonatingFileProviderTests
             AssertImpersonating();
             CreatedDirectory = subpath;
             return DirectoryCreationResult.Created;
+        }
+        public void Delete(string subpath)
+        {
+            AssertImpersonating();
+            DeletedPath = subpath;
         }
         public void Dispose()
         {

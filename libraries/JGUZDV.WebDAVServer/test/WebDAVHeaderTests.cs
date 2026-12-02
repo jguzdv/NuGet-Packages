@@ -1,9 +1,11 @@
 using System.Net;
+
+using JGUZDV.WebDAVServer.AspNetCore;
 using JGUZDV.WebDAVServer.AspNetCore.Endpoints;
 using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
-using JGUZDV.WebDAVServer.AspNetCore;
 using JGUZDV.WebDAVServer.Models.WebDAV;
 using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
+
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -128,7 +130,7 @@ public class WebDAVHeaderTests
         public int Calls { get; private set; }
         public DepthHeader LastDepth { get; private set; }
 
-        public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
+        public Task<IResult> HandleAsync(WebDAVPath path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
         {
             Calls++;
             LastDepth = headers.Depth;

@@ -17,12 +17,18 @@ public sealed class TimeoutHeader
         foreach (var line in input)
         {
             if (line is null)
+            {
                 return false;
+            }
+
             foreach (var part in line.Split(','))
             {
                 var value = part.Trim(' ', '\t');
                 if (value.Length == 0)
+                {
                     return false;
+                }
+
                 if (value.Equals("Infinite", StringComparison.OrdinalIgnoreCase))
                 {
                     values.Add(new TimeoutPreference(value, true, null));
@@ -30,19 +36,28 @@ public sealed class TimeoutHeader
                 else if (value.StartsWith("Second-", StringComparison.OrdinalIgnoreCase))
                 {
                     if (!uint.TryParse(value.AsSpan(7), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds))
+                    {
                         return false;
+                    }
+
                     values.Add(new TimeoutPreference(value, false, TimeSpan.FromSeconds(seconds)));
                 }
                 else
                 {
                     if (!value.All(IsTokenCharacter))
+                    {
                         return false;
+                    }
+
                     values.Add(new TimeoutPreference(value, false, null));
                 }
             }
         }
         if (values.Count == 0)
+        {
             return false;
+        }
+
         header = new TimeoutHeader(values.AsReadOnly());
         return true;
     }

@@ -10,7 +10,10 @@ public abstract class ConditionalRequestHeaders
         if (request.Headers.TryGetValue("If", out var ifValues))
         {
             if (!IfHeader.TryParse(string.Join(" ", ifValues.ToArray()), out var ifHeader))
+            {
                 throw new BadHttpRequestException("Invalid If header.");
+            }
+
             If = ifHeader;
         }
         IfMatch = request.Headers.IfMatch;

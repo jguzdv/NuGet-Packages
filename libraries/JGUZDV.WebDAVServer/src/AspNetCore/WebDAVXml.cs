@@ -15,16 +15,22 @@ public static class WebDAVXml
         var request = context.Request;
         var cancellationToken = context.RequestAborted;
         if (request.ContentLength > MaxRequestBytes)
+        {
             throw new BadHttpRequestException("WebDAV XML request body exceeds the size limit.", StatusCodes.Status413PayloadTooLarge);
+        }
 
         var buffer = new byte[8192];
         var count = await request.Body.ReadAsync(buffer, cancellationToken);
         if (count == 0)
+        {
             return null;
+        }
 
         if (!MediaTypeHeaderValue.TryParse(request.ContentType, out var contentType) ||
             !IsXmlMediaType(contentType.MediaType.Value))
+        {
             throw new BadHttpRequestException("WebDAV request body requires an XML media type.", StatusCodes.Status415UnsupportedMediaType);
+        }
 
         Encoding? encoding = null;
         if (contentType.Charset.HasValue)
@@ -48,7 +54,10 @@ public static class WebDAVXml
         do
         {
             if (body.Length + count > MaxRequestBytes)
+            {
                 throw new BadHttpRequestException("WebDAV XML request body exceeds the size limit.", StatusCodes.Status413PayloadTooLarge);
+            }
+
             await body.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
             count = await request.Body.ReadAsync(buffer, cancellationToken);
         } while (count != 0);

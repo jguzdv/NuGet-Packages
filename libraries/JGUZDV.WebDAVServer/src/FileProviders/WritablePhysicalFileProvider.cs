@@ -38,6 +38,34 @@ public sealed class WritablePhysicalFileProvider : PhysicalFileProvider, IWritab
     }
 
     /// <inheritdoc />
+    public void Delete(string subpath)
+    {
+        if (string.IsNullOrEmpty(subpath) || subpath.Trim('/').Length == 0)
+        {
+            throw new NotSupportedException("The provider root cannot be deleted.");
+        }
+
+        var info = GetFileInfo(subpath);
+        if (info.PhysicalPath is null)
+        {
+            throw new FileNotFoundException("The resource does not exist.", subpath);
+        }
+
+        if (info.IsDirectory || GetDirectoryContents(subpath).Exists)
+        {
+            Directory.Delete(info.PhysicalPath, recursive: false);
+        }
+        else if (info.Exists)
+        {
+            File.Delete(info.PhysicalPath);
+        }
+        else
+        {
+            throw new FileNotFoundException("The resource does not exist.", subpath);
+        }
+    }
+
+    /// <inheritdoc />
     public DirectoryCreationResult CreateDirectory(string subpath)
     {
         var target = GetFileInfo(subpath);

@@ -1,7 +1,9 @@
 using System.Net;
+
 using JGUZDV.WebDAVServer.AspNetCore;
 using JGUZDV.WebDAVServer.AspNetCore.Endpoints;
 using JGUZDV.WebDAVServer.FileProviders;
+
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
@@ -44,6 +46,43 @@ public class WebDAVPathTests
         Assert.Equal(path, parsed);
     }
 
+    [Fact]
+    public void DefaultValueRepresentsRoot()
+    {
+        WebDAVPath path = default;
+        var parsedRoot = WebDAVPath.Parse("");
+
+        Assert.Equal(string.Empty, path.Value);
+        Assert.Equal(string.Empty, path.ToString());
+        Assert.Null(path.Parent);
+        Assert.Equal(parsedRoot, path);
+        Assert.Equal(parsedRoot.GetHashCode(), path.GetHashCode());
+        Assert.Equal(path, new WebDAVPath());
+        Assert.Equal(path, WebDAVPath.Parse("child").Parent);
+    }
+
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("/", null)]
+    [InlineData("child", "")]
+    [InlineData("parent/child", "parent")]
+    [InlineData("/a//b/../child/", "a")]
+    [InlineData("a%2Fb%2Fc", "a/b")]
+    [InlineData("%252F/%25file/child", "%2F/%file")]
+    public void GetsParentOfNormalizedPath(string input, string? expected)
+    {
+        var parent = WebDAVPath.Parse(input).Parent;
+
+        if (expected is null)
+        {
+            Assert.Null(parent);
+        }
+        else
+        {
+            Assert.Equal(expected, Assert.IsType<WebDAVPath>(parent).Value);
+        }
+    }
+
     [Theory]
     [InlineData("..")]
     [InlineData("/../file")]
@@ -62,7 +101,7 @@ public class WebDAVPathTests
     {
         Assert.Throws<ArgumentException>(() => WebDAVPath.Parse(input));
         Assert.False(WebDAVPath.TryParse(input, out var parsed));
-        Assert.Null(parsed);
+        Assert.Equal(default, parsed);
     }
 
     [Fact]
@@ -70,7 +109,7 @@ public class WebDAVPathTests
     {
         Assert.Throws<ArgumentNullException>(() => WebDAVPath.Parse(null!));
         Assert.False(WebDAVPath.TryParse(null, out var parsed));
-        Assert.Null(parsed);
+        Assert.Equal(default, parsed);
     }
 
     [Fact]
@@ -138,11 +177,17 @@ public class WebDAVPathTests
             {
                 using var request = new HttpRequestMessage(new HttpMethod(method), CreateUri(app, "/webdav" + path));
                 if (method == "PROPPATCH")
+                {
                     request.Content = new StringContent("<propertyupdate xmlns=\"DAV:\" />", System.Text.Encoding.UTF8, "application/xml");
+                }
+
                 using var response = await client.SendAsync(request);
                 var expected = path == "/a%5Cfile" ? HttpStatusCode.BadRequest : method switch
                 {
                     "GET" or "HEAD" => HttpStatusCode.NotFound,
+                    "MKCOL" or "PUT" => path == "" ? HttpStatusCode.MethodNotAllowed : HttpStatusCode.Conflict,
+                    "COPY" or "MOVE" => HttpStatusCode.BadRequest,
+                    "DELETE" => path == "" ? HttpStatusCode.Forbidden : HttpStatusCode.NotFound,
                     "PROPFIND" => HttpStatusCode.Forbidden,
                     _ => HttpStatusCode.NotImplemented
                 };

@@ -11,7 +11,10 @@ public sealed class UnlockHeaders : ConditionalRequestHeaders
             if (value.Length < 3 || value[0] != '<' || value[^1] != '>' ||
                 !Uri.IsWellFormedUriString(value[1..^1], UriKind.Absolute) ||
                 !Uri.TryCreate(value[1..^1], UriKind.Absolute, out var token))
+            {
                 throw new BadHttpRequestException("Invalid Lock-Token header.");
+            }
+
             LockToken = token;
         }
     }

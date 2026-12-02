@@ -1,13 +1,12 @@
 using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
+using JGUZDV.WebDAVServer.FileProviders;
 using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
 
 namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 
-/// <summary>A placeholder for WebDAV COPY support.</summary>
-public sealed class CopyHandler : ICopyHandler
+/// <summary>Copies resources through the configured provider.</summary>
+public sealed class CopyHandler(WebDAVFileProvider provider) : ICopyHandler
 {
-    public Task<IResult> HandleAsync(HttpContext context, WebDAVPath path, CopyHeaders headers, CancellationToken cancellationToken)
-    {
-        return Task.FromResult(Results.StatusCode(StatusCodes.Status501NotImplemented));
-    }
+    public Task<IResult> HandleAsync(WebDAVPath path, Stream body, CopyHeaders headers, CancellationToken cancellationToken)
+        => TransferHandler.HandleAsync(provider, path, body, headers, TransferType.Copy, cancellationToken);
 }

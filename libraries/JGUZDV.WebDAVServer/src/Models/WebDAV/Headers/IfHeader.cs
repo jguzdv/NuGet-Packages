@@ -24,18 +24,25 @@ public sealed class IfHeader
             if (value[position] == '<')
             {
                 if (tagged == false || !ReadUri(out resource))
+                {
                     return false;
+                }
+
                 tagged = true;
                 SkipWhitespace();
                 if (position == value.Length || value[position] != '(')
+                {
                     return false;
+                }
             }
             else if (tagged is null)
             {
                 tagged = false;
             }
             if (value[position++] != '(')
+            {
                 return false;
+            }
 
             var conditions = new List<IfHeaderCondition>();
             SkipWhitespace();
@@ -46,17 +53,25 @@ public sealed class IfHeader
                 {
                     position += 3;
                     if (position == value.Length || !IsWhitespace(value[position]))
+                    {
                         return false;
+                    }
+
                     not = true;
                     SkipWhitespace();
                 }
                 if (position == value.Length)
+                {
                     return false;
+                }
 
                 if (value[position] == '<')
                 {
                     if (!ReadUri(out var token) || !token!.IsAbsoluteUri)
+                    {
                         return false;
+                    }
+
                     conditions.Add(new IfHeaderCondition(not, token, null));
                 }
                 else if (value[position] == '[')
@@ -67,7 +82,10 @@ public sealed class IfHeader
                     var close = quote < 0 ? -1 : value.IndexOf('"', quote + 1);
                     if (close < 0 || close + 1 >= value.Length || value[close + 1] != ']' ||
                         !EntityTagHeaderValue.TryParse(value[start..(close + 1)], out var etag))
+                    {
                         return false;
+                    }
+
                     conditions.Add(new IfHeaderCondition(not, null, etag));
                     position = close + 2;
                 }
@@ -78,22 +96,32 @@ public sealed class IfHeader
                 SkipWhitespace();
             }
             if (conditions.Count == 0 || position == value.Length)
+            {
                 return false;
+            }
+
             position++;
             lists.Add(new IfHeaderList(resource, conditions.AsReadOnly()));
             SkipWhitespace();
             if (tagged == true && position < value.Length && value[position] is not ('<' or '('))
+            {
                 return false;
+            }
         }
         if (lists.Count == 0)
+        {
             return false;
+        }
+
         header = new IfHeader(lists.AsReadOnly());
         return true;
 
         void SkipWhitespace()
         {
             while (position < value.Length && IsWhitespace(value[position]))
+            {
                 position++;
+            }
         }
 
         bool ReadUri(out Uri? uri)
@@ -101,11 +129,17 @@ public sealed class IfHeader
             uri = null;
             var end = value.IndexOf('>', position + 1);
             if (end <= position + 1)
+            {
                 return false;
+            }
+
             var text = value[(position + 1)..end];
             if (!Uri.IsWellFormedUriString(text, UriKind.RelativeOrAbsolute) ||
                 !Uri.TryCreate(text, UriKind.RelativeOrAbsolute, out uri))
+            {
                 return false;
+            }
+
             position = end + 1;
             return true;
         }

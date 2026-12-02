@@ -1,4 +1,5 @@
 using JGUZDV.WebDAVServer.FileProviders;
+
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Primitives;
@@ -22,7 +23,7 @@ public class FileProviderBuilderTests
             using var provider = new FileProviderBuilder()
                 .MountPhysicalDirectory("/archive", archive)
                 .MountPhysicalDirectory("/home", home)
-                .AddDirectory("/groups")
+                .Mount("/groups", () => new FileProviderBuilder().Build())
                 .Build();
 
             Assert.Equal(new[] { "archive", "groups", "home" }, provider.GetDirectoryContents("/").Select(x => x.Name).Order().ToArray());
@@ -51,8 +52,10 @@ public class FileProviderBuilderTests
                 .Build();
 
             using (var stream = provider.CreateWriteStream("/home/notes.txt"))
-            using (var writer = new StreamWriter(stream))
+            {
+                using var writer = new StreamWriter(stream);
                 writer.Write("created");
+            }
 
             Assert.Equal("created", File.ReadAllText(Path.Combine(root, "notes.txt")));
             Assert.Throws<ArgumentException>(() => provider.CreateWriteStream("/home/../escape.txt"));
@@ -61,6 +64,37 @@ public class FileProviderBuilderTests
                 .MountPhysicalDirectory("/readonly", root)
                 .Build();
             Assert.Throws<NotSupportedException>(() => readOnlyProvider.CreateWriteStream("/readonly/notes.txt"));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public void DeletesFilesAndEmptyDirectoriesWithoutDeletingMounts()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "webdav-" + Guid.NewGuid());
+        Directory.CreateDirectory(Path.Combine(root, "folder"));
+        File.WriteAllText(Path.Combine(root, "folder", "file"), "contents");
+        try
+        {
+            using var provider = new FileProviderBuilder()
+                .MountWritablePhysicalDirectory("/home", root)
+                .MountPhysicalDirectory("/readonly", root)
+                .Build();
+            Assert.Throws<NotSupportedException>(() => provider.Delete("home"));
+            Assert.Throws<NotSupportedException>(() => provider.Delete("readonly/folder/file"));
+            Assert.Throws<IOException>(() => provider.Delete("home/folder"));
+            using var physical = new WritablePhysicalFileProvider(root);
+            Assert.Throws<NotSupportedException>(() => physical.Delete("/"));
+            Assert.Throws<ArgumentException>(() => physical.Delete("folder/../folder/file"));
+            Assert.True(File.Exists(Path.Combine(root, "folder", "file")));
+            provider.Delete("home/folder/file");
+            Assert.False(File.Exists(Path.Combine(root, "folder", "file")));
+            provider.Delete("home/folder");
+            Assert.False(Directory.Exists(Path.Combine(root, "folder")));
+            Assert.Throws<FileNotFoundException>(() => provider.Delete("home/missing"));
         }
         finally
         {
@@ -110,8 +144,10 @@ public class FileProviderBuilderTests
             using var scope = serviceProvider.CreateScope();
             var provider = scope.ServiceProvider.GetRequiredService<WebDAVFileProvider>();
             using (var stream = provider.CreateWriteStream("/home/notes.txt"))
-            using (var writer = new StreamWriter(stream))
+            {
+                using var writer = new StreamWriter(stream);
                 writer.Write("created");
+            }
 
             Assert.Equal("created", File.ReadAllText(Path.Combine(root, "notes.txt")));
             Assert.Equal("created", Read(provider.GetFileInfo("/home/notes.txt")));
@@ -123,29 +159,21 @@ public class FileProviderBuilderTests
     }
 
     [Fact]
-    public void NestedMountsOverrideBackingEntriesAndMergeVirtualParents()
+    public void ComposedProvidersExposeNestedMounts()
     {
         var root = Path.Combine(Path.GetTempPath(), "webdav-" + Guid.NewGuid());
-        var outer = Path.Combine(root, "outer");
-        var inner = Path.Combine(root, "inner");
-        Directory.CreateDirectory(Path.Combine(outer, "projects"));
-        Directory.CreateDirectory(inner);
+        Directory.CreateDirectory(root);
         try
         {
-            File.WriteAllText(Path.Combine(outer, "projects", "team"), "hidden");
-            File.WriteAllText(Path.Combine(outer, "projects", "other.txt"), "other");
-            File.WriteAllText(Path.Combine(inner, "data.txt"), "mounted");
+            File.WriteAllText(Path.Combine(root, "data.txt"), "mounted");
             using var provider = new FileProviderBuilder()
-                .MountPhysicalDirectory("/", outer)
-                .MountPhysicalDirectory("/projects/team", inner)
+                .Mount("/projects", () => new FileProviderBuilder().MountPhysicalDirectory("/team", root).Build())
                 .Build();
 
-            var contents = provider.GetDirectoryContents("projects").ToArray();
-            Assert.Equal(new[] { "other.txt", "team" }, contents.Select(x => x.Name).Order().ToArray());
-            Assert.True(contents.Single(x => x.Name == "team").IsDirectory);
+            Assert.Equal(new[] { "team" }, provider.GetDirectoryContents("projects").Select(x => x.Name));
             Assert.True(provider.GetFileInfo("projects/team").IsDirectory);
             Assert.Equal("mounted", Read(provider.GetFileInfo("projects/team/data.txt")));
-            Assert.Equal("other", Read(provider.GetFileInfo("projects/other.txt")));
+            Assert.Throws<NotSupportedException>(() => provider.Delete("projects/team"));
         }
         finally
         {
@@ -162,7 +190,7 @@ public class FileProviderBuilderTests
     public void InvalidPathsAreRejected(string path)
     {
         var builder = new FileProviderBuilder();
-        Assert.Throws<ArgumentException>(() => builder.AddDirectory(path));
+        Assert.Throws<ArgumentException>(() => builder.Mount(path, () => new TestProvider()));
         using var provider = builder.Build();
         Assert.False(provider.GetFileInfo(path).Exists);
         Assert.False(provider.GetDirectoryContents(path).Exists);
@@ -180,7 +208,7 @@ public class FileProviderBuilderTests
         });
         using var first = builder.Build();
         Assert.Throws<ArgumentException>(() => builder.Mount("home", () => new TestProvider()));
-        builder.AddDirectory("/archive");
+        builder.Mount("/archive", () => new TestProvider());
         using var second = builder.Build();
         Assert.False(first.GetFileInfo("archive").Exists);
         Assert.True(second.GetFileInfo("archive").IsDirectory);
@@ -189,6 +217,51 @@ public class FileProviderBuilderTests
         first.Dispose();
         Assert.True(created[0].Disposed);
         Assert.Throws<ObjectDisposedException>(() => first.GetDirectoryContents("/"));
+    }
+
+    [Fact]
+    public void MountPathsMustBeRootLevelAndRootMountMustBeExclusive()
+    {
+        var builder = new FileProviderBuilder();
+        Assert.Throws<ArgumentException>(() => builder.Mount("/groups/team", () => new TestProvider()));
+        builder.Mount("/groups", () => new TestProvider());
+        Assert.Throws<ArgumentException>(() => builder.Mount("/", () => new TestProvider()));
+        var rootBuilder = new FileProviderBuilder().Mount("/", () => new TestProvider());
+        Assert.Throws<ArgumentException>(() => rootBuilder.Mount("/groups", () => new TestProvider()));
+        Assert.Throws<ArgumentException>(() => rootBuilder.Mount("/", () => new TestProvider()));
+        using var provider = rootBuilder.Build();
+        Assert.True(provider.GetFileInfo("/").IsDirectory);
+        Assert.True(provider.GetDirectoryContents("/").Exists);
+        Assert.Empty(provider.GetDirectoryContents("/"));
+    }
+
+    [Fact]
+    public void RootMountDelegatesReadsWritesAndNestedMountProtection()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "webdav-" + Guid.NewGuid());
+        Directory.CreateDirectory(root);
+        try
+        {
+            using var provider = new FileProviderBuilder()
+                .Mount("/", () => new FileProviderBuilder().MountWritablePhysicalDirectory("/home", root).Build())
+                .Build();
+            Assert.Equal(new[] { "home" }, provider.GetDirectoryContents("/").Select(entry => entry.Name));
+            Assert.True(provider.GetFileInfo("home").IsDirectory);
+            using (var stream = provider.CreateWriteStream("home/file.txt"))
+            {
+                using var writer = new StreamWriter(stream);
+                writer.Write("created");
+            }
+
+            Assert.Equal("created", Read(provider.GetFileInfo("home/file.txt")));
+            Assert.Throws<NotSupportedException>(() => provider.Delete("home"));
+            provider.Delete("home/file.txt");
+            Assert.False(File.Exists(Path.Combine(root, "file.txt")));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Fact]

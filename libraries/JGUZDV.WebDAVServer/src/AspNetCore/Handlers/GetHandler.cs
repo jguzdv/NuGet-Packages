@@ -10,10 +10,10 @@ public sealed class GetHandler(WebDAVFileProvider provider) : IGetHandler, IHead
 {
     private static readonly FileExtensionContentTypeProvider ContentTypes = new();
 
-    public Task<IResult> HandleAsync(HttpContext context, WebDAVPath path, GetHeaders headers, CancellationToken cancellationToken)
+    public Task<IResult> HandleAsync(WebDAVPath path, GetHeaders headers, CancellationToken cancellationToken)
         => HandleAsync(path, cancellationToken);
 
-    public Task<IResult> HandleAsync(HttpContext context, WebDAVPath path, HeadHeaders headers, CancellationToken cancellationToken)
+    public Task<IResult> HandleAsync(WebDAVPath path, HeadHeaders headers, CancellationToken cancellationToken)
         => HandleAsync(path, cancellationToken);
 
     private Task<IResult> HandleAsync(WebDAVPath path, CancellationToken cancellationToken)
@@ -29,7 +29,9 @@ public sealed class GetHandler(WebDAVFileProvider provider) : IGetHandler, IHead
     {
         var file = provider.GetFileInfo(path.Value);
         if (!file.Exists || file.IsDirectory)
+        {
             return Results.NotFound();
+        }
 
         return Results.Stream(file.CreateReadStream(), ContentType(file.Name),
             lastModified: file.LastModified, enableRangeProcessing: true);

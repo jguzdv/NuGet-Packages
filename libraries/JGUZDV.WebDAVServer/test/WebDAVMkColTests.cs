@@ -1,8 +1,10 @@
 using System.Net;
 using System.Text;
+
 using JGUZDV.WebDAVServer.AspNetCore;
 using JGUZDV.WebDAVServer.AspNetCore.Endpoints;
 using JGUZDV.WebDAVServer.FileProviders;
+
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,9 +30,8 @@ public class WebDAVMkColTests
             builder.Logging.ClearProviders();
             builder.Services.AddFileProviders()
                 .MountWritablePhysicalDirectory("/write", writable)
-                .MountWritablePhysicalDirectory("/write/nested", other)
-                .MountPhysicalDirectory("/readonly", writable)
-                .AddDirectory("/virtual");
+                .Mount("/groups", () => new FileProviderBuilder().MountWritablePhysicalDirectory("/nested", other).Build())
+                .MountPhysicalDirectory("/readonly", writable);
             builder.Services.AddWebDAVServer();
             await using var app = builder.Build();
             app.MapClass1Endpoints("/dav");
@@ -39,6 +40,8 @@ public class WebDAVMkColTests
 
             Assert.Equal(HttpStatusCode.Created, await Send(client, "/dav/write/new%20folder"));
             Assert.True(Directory.Exists(Path.Combine(writable, "new folder")));
+            Assert.Equal(HttpStatusCode.Created, await Send(client, "/dav/write/new%20folder/child"));
+            Assert.True(Directory.Exists(Path.Combine(writable, "new folder", "child")));
             using (var propfind = new HttpRequestMessage(new HttpMethod("PROPFIND"), "/dav/write/new%20folder"))
             {
                 propfind.Headers.TryAddWithoutValidation("Depth", "0");
@@ -56,8 +59,8 @@ public class WebDAVMkColTests
             Assert.False(Directory.Exists(Path.Combine(writable, "missing")));
             Assert.Equal(HttpStatusCode.Conflict, await Send(client, "/dav/write/file/child"));
             Assert.Equal(HttpStatusCode.Forbidden, await Send(client, "/dav/readonly/new"));
-            Assert.Equal(HttpStatusCode.Forbidden, await Send(client, "/dav/virtual/new"));
-            Assert.Equal(HttpStatusCode.Created, await Send(client, "/dav/write/nested/new"));
+            Assert.Equal(HttpStatusCode.Forbidden, await Send(client, "/dav/groups/new"));
+            Assert.Equal(HttpStatusCode.Created, await Send(client, "/dav/groups/nested/new"));
             Assert.True(Directory.Exists(Path.Combine(other, "new")));
             Assert.False(Directory.Exists(Path.Combine(writable, "nested", "new")));
 
@@ -82,7 +85,10 @@ public class WebDAVMkColTests
     {
         using var request = new HttpRequestMessage(new HttpMethod("MKCOL"), path);
         if (name is not null)
+        {
             request.Headers.TryAddWithoutValidation(name, value);
+        }
+
         if (body is not null)
         {
             request.Content = new StringContent(body, Encoding.UTF8, "application/xml");
