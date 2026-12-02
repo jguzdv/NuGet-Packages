@@ -16,7 +16,7 @@ export function scrollToActiveItem(element, index, lastIndex) {
         return;
     const popover = element.closest(".multi-select-overlay");
     if (popover) {
-        if (index == 0) {
+        if (index <= 0) {
             popover.scrollTop = 0;
             return;
         }

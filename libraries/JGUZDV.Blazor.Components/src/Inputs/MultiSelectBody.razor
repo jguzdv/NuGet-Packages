@@ -38,7 +38,7 @@
                         ? "keyboard-active"
                         : "";
             }
-            <div @onclick="ToggleAll" @onclick:stopPropagation="true"
+            <div @onpointerdown = "() => SetActiveIndexFromMouse(-1)" @onclick ="ToggleAll" @onclick:stopPropagation ="true"
                  class="bg-body button border px-2 py-1 d-flex justify-content-between @selectedClass @allActiveClass">
                 <span class="text-truncate" title="@AllOptionLabel">@AllOptionLabel</span>
                 @if (Values.Count == Items.Count)
@@ -166,6 +166,7 @@
     private ElementReference _itemsContainer;
     private IJSObjectReference? _jsModule;
     private int _lastIndex;
+    bool hasAllOption => !string.IsNullOrWhiteSpace(AllOptionLabel) && string.IsNullOrWhiteSpace(_filter) && !UseSingleSelectionMode;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -214,7 +215,7 @@
         if (_lastKeyboardResetVersion != KeyboardResetVersion)
         {
             _showKeyboardHighlight = false;
-            _activeIndex = 0;
+            _activeIndex = hasAllOption ? -1 : 0;
             _lastKeyboardResetVersion = KeyboardResetVersion;
         }
 
@@ -283,10 +284,17 @@
             .Where(x => Filter == null || string.IsNullOrWhiteSpace(_filter) || Filter((x, _filter)))
             .ToList();
 
-        if (visibleItems.Count == 0)
+
+        
+
+        if (visibleItems.Count == 0 && !hasAllOption)
             return;
 
+        int minIndex = hasAllOption ? -1 : 0;
         _lastIndex = visibleItems.Count - 1;
+
+        if (_activeIndex < minIndex || _activeIndex > _lastIndex)
+            _activeIndex = minIndex;
 
         switch (e.Key)
         {
@@ -298,7 +306,7 @@
                 }
                 else
                 {
-                    _activeIndex = (_activeIndex + 1) % visibleItems.Count;
+                    _activeIndex = _activeIndex == _lastIndex ? minIndex : _activeIndex + 1;
                 }
                 _scrollToActiveItem = true;
                 break;
@@ -311,14 +319,21 @@
                 }
                 else
                 {
-                    _activeIndex = (_activeIndex - 1 + visibleItems.Count) % visibleItems.Count;
+                    _activeIndex = _activeIndex == minIndex ? _lastIndex : _activeIndex - 1;
                 }
                 _scrollToActiveItem = true;
                 break;
 
             case "Enter":
             case " ":
-                await HandleItemClicked(visibleItems[_activeIndex]);
+                if (hasAllOption && _activeIndex == -1)
+                {
+                    await ToggleAll();
+                }
+                else
+                {
+                    await HandleItemClicked(visibleItems[_activeIndex]);
+                }
                 break;
 
             case "Escape":
