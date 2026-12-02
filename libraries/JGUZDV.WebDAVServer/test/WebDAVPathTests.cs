@@ -137,9 +137,9 @@ public class WebDAVPathTests
 
         foreach (var (target, expected) in cases)
         {
-            using var response = await client.GetAsync(CreateUri(app, target));
+            using var response = await client.GetAsync(CreateUri(app, target), TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.Equal(expected, await response.Content.ReadAsStringAsync());
+            Assert.Equal(expected, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         }
     }
 
@@ -152,14 +152,14 @@ public class WebDAVPathTests
 
         foreach (var path in paths)
         {
-            using var response = await client.GetAsync(CreateUri(app, "/dav/" + path));
+            using var response = await client.GetAsync(CreateUri(app, "/dav/" + path), TestContext.Current.CancellationToken);
             Assert.True(response.StatusCode == HttpStatusCode.BadRequest, $"{path}: expected BadRequest, got {response.StatusCode}");
         }
 
         // Kestrel removes decoded dot segments before routing, so these escape the mapped prefix.
         foreach (var path in new[] { "../file", "a/../../file", "%2e%2e/file" })
         {
-            using var response = await client.GetAsync(CreateUri(app, "/dav/" + path));
+            using var response = await client.GetAsync(CreateUri(app, "/dav/" + path), TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         }
     }
@@ -181,7 +181,7 @@ public class WebDAVPathTests
                     request.Content = new StringContent("<propertyupdate xmlns=\"DAV:\" />", System.Text.Encoding.UTF8, "application/xml");
                 }
 
-                using var response = await client.SendAsync(request);
+                using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
                 var expected = path == "/a%5Cfile" ? HttpStatusCode.BadRequest : method switch
                 {
                     "GET" or "HEAD" => HttpStatusCode.NotFound,

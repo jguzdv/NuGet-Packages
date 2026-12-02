@@ -35,7 +35,7 @@ public class WebDAVMkColTests
             builder.Services.AddWebDAVServer();
             await using var app = builder.Build();
             app.MapClass1Endpoints("/dav");
-            await app.StartAsync();
+            await app.StartAsync(TestContext.Current.CancellationToken);
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
 
             Assert.Equal(HttpStatusCode.Created, await Send(client, "/dav/write/new%20folder"));

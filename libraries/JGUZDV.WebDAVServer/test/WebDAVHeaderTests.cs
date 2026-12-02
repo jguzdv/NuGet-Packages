@@ -84,15 +84,15 @@ public class WebDAVHeaderTests
         app.MapGet("/copy", (CopyHeaders headers) => headers.Overwrite?.ToString() ?? "missing");
         app.MapGet("/lock", (LockHeaders headers) => headers.Timeout?.Values.Count.ToString() ?? "missing");
         app.MapGet("/unlock", (UnlockHeaders headers) => headers.LockToken?.ToString() ?? "missing");
-        await app.StartAsync();
+        await app.StartAsync(TestContext.Current.CancellationToken);
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
         using var custom = new HttpRequestMessage(HttpMethod.Get, "/custom");
         custom.Headers.TryAddWithoutValidation("Depth", "0");
-        using var customResponse = await client.SendAsync(custom);
-        Assert.Equal("Zero", await customResponse.Content.ReadAsStringAsync());
+        using var customResponse = await client.SendAsync(custom, TestContext.Current.CancellationToken);
+        Assert.Equal("Zero", await customResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         using var valid = new HttpRequestMessage(new HttpMethod("PROPFIND"), "/dav/file");
-        using var validResponse = await client.SendAsync(valid);
+        using var validResponse = await client.SendAsync(valid, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Accepted, validResponse.StatusCode);
         Assert.Equal(DepthHeader.Infinity, handler.LastDepth);
         Assert.Equal(1, handler.Calls);
@@ -101,7 +101,7 @@ public class WebDAVHeaderTests
         {
             using var invalid = new HttpRequestMessage(new HttpMethod("PROPFIND"), "/dav/file");
             invalid.Headers.TryAddWithoutValidation(name, value);
-            using var response = await client.SendAsync(invalid);
+            using var response = await client.SendAsync(invalid, TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
             Assert.Equal(1, handler.Calls);
         }
@@ -115,13 +115,13 @@ public class WebDAVHeaderTests
         {
             using var invalid = new HttpRequestMessage(HttpMethod.Get, path);
             invalid.Headers.TryAddWithoutValidation(name, value);
-            using var response = await client.SendAsync(invalid);
+            using var response = await client.SendAsync(invalid, TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         }
         foreach (var path in new[] { "/copy", "/lock", "/unlock" })
         {
-            using var response = await client.GetAsync(path);
-            Assert.Equal("missing", await response.Content.ReadAsStringAsync());
+            using var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
+            Assert.Equal("missing", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         }
     }
 

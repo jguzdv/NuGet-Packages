@@ -37,7 +37,7 @@ public class WebDAVTransferTests
             builder.Services.AddWebDAVServer();
             await using var app = builder.Build();
             app.MapClass1Endpoints("/dav");
-            await app.StartAsync();
+            await app.StartAsync(TestContext.Current.CancellationToken);
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
             Assert.Equal(HttpStatusCode.NoContent, await Send(client, "COPY", "/dav/write/source", "/dav/write/target"));
             Assert.Equal("source", File.ReadAllText(Path.Combine(writable, "target", "same.txt")));
@@ -123,7 +123,7 @@ public class WebDAVTransferTests
             await using var app = builder.Build();
             app.UsePathBase("/base");
             app.MapClass1Endpoints("/dav");
-            await app.StartAsync();
+            await app.StartAsync(TestContext.Current.CancellationToken);
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
             Assert.Equal(HttpStatusCode.Created, await Send(client, "COPY", "/base/dav/write/file%20name.txt", "/base/dav/write/copy%20name.txt"));
             Assert.Equal("contents", File.ReadAllText(Path.Combine(root, "copy name.txt")));

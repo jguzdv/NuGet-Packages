@@ -86,7 +86,7 @@ public class WebDAVHandlerTests
         app.MapClass1Endpoints("/class2");
         app.MapClass2Endpoints("/class2");
         app.MapClass2Endpoints("/locking");
-        await app.StartAsync();
+        await app.StartAsync(TestContext.Current.CancellationToken);
         using var client = new HttpClient();
 
         foreach (var (method, _, _) in Handlers)
@@ -114,7 +114,7 @@ public class WebDAVHandlerTests
                         request.Content = new StringContent("<propertyupdate xmlns=\"DAV:\" />", System.Text.Encoding.UTF8, "application/xml");
                     }
 
-                    using var response = await client.SendAsync(request);
+                    using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
                     var expectedStatus = !isMapped ? HttpStatusCode.MethodNotAllowed
                         : path == "/a%5Cfile" ? HttpStatusCode.BadRequest
                         : HttpStatusCode.Accepted;
