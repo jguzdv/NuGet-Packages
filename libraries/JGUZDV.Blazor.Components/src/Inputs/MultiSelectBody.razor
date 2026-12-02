@@ -34,9 +34,12 @@
                 var selectedClass = (Values.Count == Items.Count) ?
                 "border-success text-success"
                 : "";
+                var allActiveClass = _showKeyboardHighlight && _activeIndex == -1
+                        ? "keyboard-active"
+                        : "";
             }
             <div @onclick="ToggleAll" @onclick:stopPropagation="true"
-                 class="bg-body button border px-2 py-1 d-flex justify-content-between @selectedClass">
+                 class="bg-body button border px-2 py-1 d-flex justify-content-between @selectedClass @allActiveClass">
                 <span class="text-truncate" title="@AllOptionLabel">@AllOptionLabel</span>
                 @if (Values.Count == Items.Count)
                 {
@@ -175,10 +178,10 @@
                 _itemsContainer);
 
             await _jsModule.InvokeVoidAsync(
-                "resetScrollOnOpen",
+                "registerScrollResetOnOpen",
                 _itemsContainer);
 
-            await _itemsContainer.FocusAsync();
+            await _itemsContainer.FocusAsync(preventScroll: true);
         }
         if (_scrollToActiveItem && _jsModule is not null)
         {

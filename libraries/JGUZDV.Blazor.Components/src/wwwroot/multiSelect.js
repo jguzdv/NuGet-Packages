@@ -26,7 +26,7 @@ export function scrollToActiveItem(element, index) {
         block: "nearest"
     });
 }
-export function resetScrollOnOpen(element) {
+export function registerScrollResetOnOpen(element) {
     const popover = element.closest(".multi-select-overlay");
     if (!popover)
         return;

@@ -35,7 +35,7 @@ export function scrollToActiveItem(element: HTMLElement, index: number) {
     })
 }
 
-export function resetScrollOnOpen(element: HTMLElement) {
+export function registerScrollResetOnOpen(element: HTMLElement) {
     const popover = element.closest<HTMLElement>(".multi-select-overlay");
 
     if (!popover) return;
