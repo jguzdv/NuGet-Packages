@@ -15,13 +15,13 @@ public sealed class PropFindHandler(WebDAVFileProvider provider) : IPropFindHand
     private const string Dav = "DAV:";
     private static readonly string[] PropertyNames = ["displayname", "resourcetype", "getlastmodified", "getcontentlength", "getcontenttype"];
 
-    public Task<IResult> HandleAsync(HttpContext context, WebDAVPath? path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
+    public Task<IResult> HandleAsync(HttpContext context, WebDAVPath path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(Find(context, path, request, headers, cancellationToken));
     }
 
-    private IResult Find(HttpContext context, WebDAVPath? path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
+    private IResult Find(HttpContext context, WebDAVPath path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
     {
         if (headers.Depth == DepthHeader.Infinity)
             return Results.Text("<?xml version=\"1.0\" encoding=\"utf-8\"?><D:error xmlns:D=\"DAV:\"><D:propfind-finite-depth /></D:error>", "application/xml; charset=utf-8", statusCode: StatusCodes.Status403Forbidden);
@@ -29,7 +29,7 @@ public sealed class PropFindHandler(WebDAVFileProvider provider) : IPropFindHand
         if (!TrySelectProperties(request, out var selection, out var names))
             return Results.BadRequest();
 
-        var subpath = path?.Value ?? string.Empty;
+        var subpath = path.Value;
         var info = provider.GetFileInfo(subpath);
         if (!info.Exists)
             return Results.NotFound();
