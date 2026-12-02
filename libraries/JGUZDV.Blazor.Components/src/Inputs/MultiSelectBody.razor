@@ -24,10 +24,13 @@
 
     if (_activeIndex >= visibleItems.Count)
         _activeIndex = Math.Max(0, visibleItems.Count - 1);
+
+    if (!hasAllOption && _activeIndex == -1)
+        _activeIndex = 0;
 }
 
 <div @ref="_itemsContainer" class="@ItemsContainerClass g-2" tabindex="0" autofocus @onkeydown="HandleKeyDown">
-    @if (!string.IsNullOrWhiteSpace(AllOptionLabel) && string.IsNullOrWhiteSpace(_filter) && !UseSingleSelectionMode)
+    @if (hasAllOption)
     {
         <div class="col-12">
             @{
