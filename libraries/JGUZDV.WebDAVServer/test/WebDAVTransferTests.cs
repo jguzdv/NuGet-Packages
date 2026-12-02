@@ -1,11 +1,11 @@
 using System.Net;
 
-using JGUZDV.WebDAVServer.AspNetCore;
 using JGUZDV.WebDAVServer.AspNetCore.Endpoints;
 using JGUZDV.WebDAVServer.FileProviders;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace JGUZDV.WebDAVServer.Tests;
@@ -36,7 +36,7 @@ public class WebDAVTransferTests
                 .MountPhysicalDirectory("/readonly", writable);
             builder.Services.AddWebDAVServer();
             await using var app = builder.Build();
-            app.MapClass1Endpoints("/dav");
+            app.MapWebDav("/dav");
             await app.StartAsync(TestContext.Current.CancellationToken);
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
             Assert.Equal(HttpStatusCode.NoContent, await Send(client, "COPY", "/dav/write/source", "/dav/write/target"));
@@ -122,7 +122,7 @@ public class WebDAVTransferTests
             builder.Services.AddWebDAVServer();
             await using var app = builder.Build();
             app.UsePathBase("/base");
-            app.MapClass1Endpoints("/dav");
+            app.MapWebDav("/dav");
             await app.StartAsync(TestContext.Current.CancellationToken);
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
             Assert.Equal(HttpStatusCode.Created, await Send(client, "COPY", "/base/dav/write/file%20name.txt", "/base/dav/write/copy%20name.txt"));

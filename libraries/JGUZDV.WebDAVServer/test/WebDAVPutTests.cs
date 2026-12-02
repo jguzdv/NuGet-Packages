@@ -10,6 +10,7 @@ using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace JGUZDV.WebDAVServer.Tests;
@@ -37,7 +38,7 @@ public class WebDAVPutTests
                 .MountPhysicalDirectory("/readonly", writable);
             builder.Services.AddWebDAVServer();
             await using var app = builder.Build();
-            app.MapClass1Endpoints("/dav");
+            app.MapWebDav("/dav");
             await app.StartAsync(TestContext.Current.CancellationToken);
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
 

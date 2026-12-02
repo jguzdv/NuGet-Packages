@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text;
 
-using JGUZDV.WebDAVServer.AspNetCore;
 using JGUZDV.WebDAVServer.AspNetCore.Endpoints;
 using JGUZDV.WebDAVServer.FileProviders;
 
@@ -34,7 +33,7 @@ public class WebDAVMkColTests
                 .MountPhysicalDirectory("/readonly", writable);
             builder.Services.AddWebDAVServer();
             await using var app = builder.Build();
-            app.MapClass1Endpoints("/dav");
+            app.MapWebDav("/dav");
             await app.StartAsync(TestContext.Current.CancellationToken);
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
 

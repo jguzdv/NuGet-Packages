@@ -3,7 +3,6 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Xml.Linq;
 
-using JGUZDV.WebDAVServer.AspNetCore;
 using JGUZDV.WebDAVServer.AspNetCore.Endpoints;
 using JGUZDV.WebDAVServer.FileProviders;
 
@@ -32,7 +31,7 @@ public class WebDAVReadHandlerTests
             builder.Services.AddFileProviders().MountPhysicalDirectory("/mounted", root).Mount("/empty", () => new FileProviderBuilder().Build());
             builder.Services.AddWebDAVServer();
             await using var app = builder.Build();
-            app.MapClass1Endpoints("/dav");
+            app.MapWebDav("/dav");
             await app.StartAsync(TestContext.Current.CancellationToken);
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
             var token = TestContext.Current.CancellationToken;
@@ -119,7 +118,7 @@ public class WebDAVReadHandlerTests
         builder.Services.AddFileProviders().Mount("/virtual", () => new MemoryProvider());
         builder.Services.AddWebDAVServer();
         await using var app = builder.Build();
-        app.MapClass1Endpoints("/dav");
+        app.MapWebDav("/dav");
         var token = TestContext.Current.CancellationToken;
         await app.StartAsync(token);
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };

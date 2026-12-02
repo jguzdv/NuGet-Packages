@@ -6,6 +6,7 @@ using JGUZDV.WebDAVServer.FileProviders;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace JGUZDV.WebDAVServer.Tests;
@@ -184,6 +185,8 @@ public class WebDAVPathTests
                 using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
                 var expected = path == "/a%5Cfile" ? HttpStatusCode.BadRequest : method switch
                 {
+                    "OPTIONS" => HttpStatusCode.OK,
+                    "LOCK" or "UNLOCK" => HttpStatusCode.NotImplemented,
                     "GET" or "HEAD" => HttpStatusCode.NotFound,
                     "MKCOL" or "PUT" => path == "" ? HttpStatusCode.MethodNotAllowed : HttpStatusCode.Conflict,
                     "COPY" or "MOVE" => HttpStatusCode.BadRequest,
@@ -205,11 +208,10 @@ public class WebDAVPathTests
         builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
         builder.Services.AddFileProviders();
-        builder.Services.AddWebDAVServer();
+        builder.Services.AddWebDAVServer().AddClass2Support();
         var app = builder.Build();
         app.MapGroup("/dav").MapGet("{**resource}", (WebDAVPath? resource) => resource?.Value ?? string.Empty);
-        app.MapClass1Endpoints("/webdav");
-        app.MapClass2Endpoints("/webdav");
+        app.MapWebDav("/webdav");
         await app.StartAsync();
         return app;
     }

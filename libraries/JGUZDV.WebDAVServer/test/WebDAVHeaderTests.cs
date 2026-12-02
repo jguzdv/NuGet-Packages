@@ -79,7 +79,7 @@ public class WebDAVHeaderTests
         builder.Services.AddSingleton<IPropFindHandler>(handler);
         builder.Services.AddWebDAVServer();
         await using var app = builder.Build();
-        app.MapClass1Endpoints("/dav");
+        app.MapWebDav("/dav");
         app.MapGet("/custom", (PropFindHeaders headers) => headers.Depth.ToString());
         app.MapGet("/copy", (CopyHeaders headers) => headers.Overwrite?.ToString() ?? "missing");
         app.MapGet("/lock", (LockHeaders headers) => headers.Timeout?.Values.Count.ToString() ?? "missing");

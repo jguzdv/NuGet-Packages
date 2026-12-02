@@ -233,13 +233,12 @@ public class WebDAVXmlTests
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
         builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
-        builder.Services.AddWebDAVServer();
         builder.Services.AddSingleton<IPropFindHandler>(handler);
         builder.Services.AddSingleton<IPropPatchHandler>(handler);
         builder.Services.AddSingleton<ILockHandler>(handler);
+        builder.Services.AddWebDAVServer().AddClass2Support();
         var app = builder.Build();
-        app.MapClass1Endpoints("/dav");
-        app.MapClass2Endpoints("/dav");
+        app.MapWebDav("/dav");
         await app.StartAsync();
         return app;
     }

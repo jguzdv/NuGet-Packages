@@ -39,13 +39,14 @@ public class WebDAVHandlerTests
     {
         var services = new ServiceCollection();
         services.AddFileProviders();
-        Assert.Same(services, services.AddWebDAVServer());
+        WebDAVServerBuilder builder = services.AddWebDAVServer();
+        Assert.Same(services, builder.Services);
         services.AddWebDAVServer();
 
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
         using var firstScope = provider.CreateScope();
         using var secondScope = provider.CreateScope();
-        foreach (var (_, service, implementation) in Handlers)
+        foreach (var (_, service, implementation) in Handlers.Where(handler => handler.Method is not ("LOCK" or "UNLOCK")))
         {
             var descriptor = Assert.Single(services, descriptor => descriptor.ServiceType == service);
             Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
@@ -56,6 +57,36 @@ public class WebDAVHandlerTests
             Assert.Same(first, firstScope.ServiceProvider.GetRequiredService(service));
             Assert.NotSame(first, secondScope.ServiceProvider.GetRequiredService(service));
         }
+
+        Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(ILockHandler));
+        Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(IUnlockHandler));
+    }
+
+    [Fact]
+    public void AddClass2SupportRegistersDefaultLockHandlersAndEnablesOptions()
+    {
+        var services = new ServiceCollection();
+        services.AddFileProviders();
+        var builder = services.AddWebDAVServer();
+        Assert.Same(builder, builder.AddClass2Support());
+
+        Assert.Equal(typeof(LockHandler), Assert.Single(services, descriptor => descriptor.ServiceType == typeof(ILockHandler)).ImplementationType);
+        Assert.Equal(typeof(UnlockHandler), Assert.Single(services, descriptor => descriptor.ServiceType == typeof(IUnlockHandler)).ImplementationType);
+
+        using var provider = services.BuildServiceProvider();
+        Assert.True(provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<WebDAVServerOptions>>().Value.SupportsClass2);
+    }
+
+    [Fact]
+    public void AddClass2SupportRegistersProvidedLockHandlers()
+    {
+        var services = new ServiceCollection();
+        services.AddFileProviders();
+        var builder = services.AddWebDAVServer();
+        Assert.Same(builder, builder.AddClass2Support<CustomLockHandler, CustomUnlockHandler>());
+
+        Assert.Equal(typeof(CustomLockHandler), Assert.Single(services, descriptor => descriptor.ServiceType == typeof(ILockHandler)).ImplementationType);
+        Assert.Equal(typeof(CustomUnlockHandler), Assert.Single(services, descriptor => descriptor.ServiceType == typeof(IUnlockHandler)).ImplementationType);
     }
 
     [Theory]
@@ -82,19 +113,16 @@ public class WebDAVHandlerTests
         }
 
         await using var app = builder.Build();
-        app.MapClass1Endpoints("/class1");
-        app.MapClass1Endpoints("/class2");
-        app.MapClass2Endpoints("/class2");
-        app.MapClass2Endpoints("/locking");
+        app.MapWebDav("/class1");
+        app.MapWebDav("/class2");
+        app.MapWebDav("/locking");
         await app.StartAsync(TestContext.Current.CancellationToken);
         using var client = new HttpClient();
 
         foreach (var (method, _, _) in Handlers)
         {
-            var isLocking = method is "LOCK" or "UNLOCK";
             foreach (var prefix in new[] { "/class1", "/class2", "/locking" })
             {
-                var isMapped = prefix == "/class2" || (prefix == "/locking" ? isLocking : !isLocking);
                 foreach (var path in new[] { "", "/", "/a//b/../file%20name", "/a%5Cfile" })
                 {
                     var uri = new Uri(app.Urls.Single() + prefix + path,
@@ -115,9 +143,7 @@ public class WebDAVHandlerTests
                     }
 
                     using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
-                    var expectedStatus = !isMapped ? HttpStatusCode.MethodNotAllowed
-                        : path == "/a%5Cfile" ? HttpStatusCode.BadRequest
-                        : HttpStatusCode.Accepted;
+                    var expectedStatus = path == "/a%5Cfile" ? HttpStatusCode.BadRequest : HttpStatusCode.Accepted;
                     Assert.Equal(expectedStatus, response.StatusCode);
                     if (expectedStatus == HttpStatusCode.Accepted)
                     {
@@ -131,6 +157,51 @@ public class WebDAVHandlerTests
                 }
             }
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OptionsAdvertisesCapabilitiesFromConfiguredOptions(bool enableClass2Support)
+    {
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+        builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
+        builder.Logging.ClearProviders();
+        var options = builder.Services.AddWebDAVServer();
+        if (enableClass2Support)
+        {
+            options.AddClass2Support();
+        }
+        await using var app = builder.Build();
+        app.MapWebDav("/class1");
+        app.MapWebDav("/class2");
+        await app.StartAsync(TestContext.Current.CancellationToken);
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+
+        var expectedDav = enableClass2Support ? "1, 2" : "1";
+        var expectedAllow = enableClass2Support
+            ? "OPTIONS, MKCOL, GET, PUT, DELETE, PROPFIND, PROPPATCH, HEAD, COPY, MOVE, LOCK, UNLOCK"
+            : "OPTIONS, MKCOL, GET, PUT, DELETE, PROPFIND, PROPPATCH, HEAD, COPY, MOVE";
+        foreach (var path in new[] { "/class1", "/class2" })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Options, path);
+            using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal(expectedDav, Assert.Single(response.Headers.GetValues("DAV")));
+            Assert.Equal(expectedAllow, Assert.Single(response.Content.Headers.NonValidated["Allow"]));
+        }
+    }
+
+    public sealed class CustomLockHandler : ILockHandler
+    {
+        public Task<IResult> HandleAsync(WebDAVPath path, LockInfo? request, LockHeaders headers, CancellationToken cancellationToken)
+            => Task.FromResult(Results.StatusCode(StatusCodes.Status501NotImplemented));
+    }
+
+    public sealed class CustomUnlockHandler : IUnlockHandler
+    {
+        public Task<IResult> HandleAsync(WebDAVPath path, UnlockHeaders headers, CancellationToken cancellationToken)
+            => Task.FromResult(Results.StatusCode(StatusCodes.Status501NotImplemented));
     }
 
     private sealed class RecordingHandler(string method) :
