@@ -17,6 +17,9 @@ public static class WebDAVServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddOptions<WebDAVServerOptions>();
+        services.AddHttpContextAccessor();
+        services.TryAddScoped<IWebDAVUserAgentAccessor, WebDAVUserAgentAccessor>();
+        services.TryAddScoped<IAllPropNameProvider, AllPropNameProvider>();
         services.TryAddScoped<IOptionsHandler, OptionsHandler>();
         services.TryAddScoped<IMkColHandler, MkColHandler>();
         services.TryAddScoped<IGetHandler, GetHandler>();

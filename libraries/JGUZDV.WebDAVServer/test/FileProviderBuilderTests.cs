@@ -41,6 +41,31 @@ public class FileProviderBuilderTests
     }
 
     [Fact]
+    public void PhysicalMetadataIsLazyAndCachedPerFileInfo()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "webdav-metadata-" + Guid.NewGuid());
+        Directory.CreateDirectory(root);
+        var path = Path.Combine(root, "file.txt");
+        try
+        {
+            File.WriteAllText(path, "data");
+            using var provider = new FileProviderBuilder().MountPhysicalDirectory("/files", root).Build();
+            var properties = Assert.IsAssignableFrom<IWebDAVProperties>(provider.GetFileInfo("files/file.txt"));
+            var firstWrite = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+            var secondWrite = firstWrite.AddDays(1);
+            File.SetLastWriteTimeUtc(path, firstWrite);
+            Assert.Equal(new DateTimeOffset(firstWrite), properties.LastWriteTime);
+            File.SetLastWriteTimeUtc(path, secondWrite);
+            Assert.Equal(new DateTimeOffset(firstWrite), properties.LastWriteTime);
+            Assert.Equal(new DateTimeOffset(secondWrite), Assert.IsAssignableFrom<IWebDAVProperties>(provider.GetFileInfo("files/file.txt")).LastWriteTime);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
     public void WritablePhysicalMountCreatesFilesThroughMountedProvider()
     {
         var root = Path.Combine(Path.GetTempPath(), "webdav-" + Guid.NewGuid());

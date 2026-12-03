@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.FileProviders;
 
 namespace JGUZDV.WebDAVServer.FileProviders;
@@ -16,6 +17,8 @@ public static class FileProviderServiceCollectionExtensions
         }
 
         var builder = new FileProviderBuilder();
+        services.AddOptions();
+        services.TryAddScoped<IEntityTagGenerator, PrefixEntityTagGenerator>();
         services.AddScoped(sp => builder.Build(sp));
         services.AddScoped<WebDAVFileProvider>();
         return builder;

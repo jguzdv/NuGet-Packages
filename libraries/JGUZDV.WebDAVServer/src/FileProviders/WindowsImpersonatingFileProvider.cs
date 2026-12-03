@@ -32,10 +32,10 @@ public sealed class WindowsImpersonatingFileProvider : IFileProvider, IWritableF
     }
 
     /// <inheritdoc />
-    public IFileInfo GetFileInfo(string subpath) => Run(() => new ImpersonatingFileInfo(this, _provider.GetFileInfo(subpath)));
+    public IFileInfo GetFileInfo(string subpath) => Run(() => new ImpersonatingFileInfo(this, PhysicalWebDAVFileInfo.Wrap(_provider, _provider.GetFileInfo(subpath))));
 
     /// <inheritdoc />
-    public IDirectoryContents GetDirectoryContents(string subpath) => Run(() => new ImpersonatingDirectoryContents(this, _provider.GetDirectoryContents(subpath)));
+    public IDirectoryContents GetDirectoryContents(string subpath) => Run(() => new ImpersonatingDirectoryContents(this, PhysicalWebDAVFileInfo.Wrap(_provider, _provider.GetDirectoryContents(subpath))));
 
     /// <inheritdoc />
     public IChangeToken Watch(string filter) => Run(() => _provider.Watch(filter));
@@ -101,8 +101,12 @@ public sealed class WindowsImpersonatingFileProvider : IFileProvider, IWritableF
         return WindowsIdentity.RunImpersonatedAsync(_token, action);
     }
 
-    private sealed class ImpersonatingFileInfo(WindowsImpersonatingFileProvider owner, IFileInfo inner) : IFileInfo
+    private sealed class ImpersonatingFileInfo(WindowsImpersonatingFileProvider owner, IFileInfo inner) : IFileInfo, IWebDAVProperties
     {
+        public DateTimeOffset? CreationDate => owner.Run(() => (inner as IWebDAVProperties)?.CreationDate);
+        public DateTimeOffset? LastAccessTime => owner.Run(() => (inner as IWebDAVProperties)?.LastAccessTime);
+        public DateTimeOffset? LastWriteTime => owner.Run(() => (inner as IWebDAVProperties)?.LastWriteTime);
+        public FileAttributes? Attributes => owner.Run(() => (inner as IWebDAVProperties)?.Attributes);
         public bool Exists => owner.Run(() => inner.Exists);
         public long Length => owner.Run(() => inner.Length);
         public string? PhysicalPath => owner.Run(() => inner.PhysicalPath);

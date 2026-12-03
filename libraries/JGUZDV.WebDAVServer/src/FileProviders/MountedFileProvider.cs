@@ -46,14 +46,15 @@ public sealed class MountedFileProvider : IFileProvider, IWritableFileProvider, 
         var info = provider.GetFileInfo(relativePath);
         if (info.Exists || relativePath.Length == 0 || !provider.GetDirectoryContents(relativePath).Exists)
         {
-            return info;
+            return PhysicalWebDAVFileInfo.Wrap(provider, info);
         }
 
         var separator = relativePath.LastIndexOf('/');
         var parent = separator < 0 ? string.Empty : relativePath[..separator];
         var name = relativePath[(separator + 1)..];
-        return provider.GetDirectoryContents(parent)
+        var entry = provider.GetDirectoryContents(parent)
             .FirstOrDefault(entry => entry.IsDirectory && string.Equals(entry.Name, name, StringComparison.Ordinal)) ?? info;
+        return PhysicalWebDAVFileInfo.Wrap(provider, entry);
     }
 
     /// <inheritdoc />
@@ -135,7 +136,8 @@ public sealed class MountedFileProvider : IFileProvider, IWritableFileProvider, 
         }
 
         var (provider, relativePath) = FindMount(path);
-        var backing = provider?.GetDirectoryContents(relativePath);
+        var contents = provider?.GetDirectoryContents(relativePath);
+        var backing = contents is null ? null : PhysicalWebDAVFileInfo.Wrap(provider, contents);
         if (path.Length == 0 && !_mounts.ContainsKey(string.Empty))
         {
             return new VirtualDirectoryContents(_mounts.Keys.Select(name => (IFileInfo)new VirtualDirectoryInfo(name)).ToArray());

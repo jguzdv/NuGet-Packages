@@ -1,19 +1,23 @@
 using System.Globalization;
 using System.Xml;
+using System.Xml.Serialization;
 
 using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
 using JGUZDV.WebDAVServer.FileProviders;
 using JGUZDV.WebDAVServer.Models.WebDAV;
 using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
 
 namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 
 /// <summary>Reads WebDAV properties from the configured provider.</summary>
-public sealed class PropFindHandler(WebDAVFileProvider provider) : IPropFindHandler
+public sealed class PropFindHandler(WebDAVFileProvider provider, IAllPropNameProvider allPropNames, IEntityTagGenerator entityTagGenerator, IOptions<WebDAVServerOptions> options, IServiceProvider services) : IPropFindHandler
 {
     private const string Dav = "DAV:";
-    private static readonly string[] PropertyNames = ["displayname", "resourcetype", "getlastmodified", "getcontentlength", "getcontenttype"];
+    private const string Microsoft = "urn:schemas-microsoft-com:";
+    private static readonly XmlSerializer ActiveLockSerializer = new(typeof(ActiveLock), new XmlRootAttribute("activelock") { Namespace = Dav });
+    private static readonly string[] PropertyNames = ["displayname", "resourcetype", "getlastmodified", "getcontentlength", "getcontenttype", "supportedlock"];
 
     /// <summary>Returns properties for the specified resource.</summary>
     /// <param name="path">The decoded resource path.</param>
@@ -21,14 +25,9 @@ public sealed class PropFindHandler(WebDAVFileProvider provider) : IPropFindHand
     /// <param name="headers">The parsed PROPFIND request headers.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns>The HTTP result for the PROPFIND request.</returns>
-    public Task<IResult> HandleAsync(WebDAVPath path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
+    public async Task<IResult> HandleAsync(WebDAVPath path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(Find(path, request, headers, cancellationToken));
-    }
-
-    private IResult Find(WebDAVPath path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
-    {
         if (headers.Depth == DepthHeader.Infinity)
         {
             return WebDAVErrorResult.PropFindFiniteDepth();
@@ -47,7 +46,7 @@ public sealed class PropFindHandler(WebDAVFileProvider provider) : IPropFindHand
         }
 
         var href = headers.RequestHref;
-        var responses = new List<Response> { CreateResponse(info, href, selection, names) };
+        var responses = new List<Response> { await CreateResponseAsync(info, subpath, href, selection, names, cancellationToken) };
         if (headers.Depth == DepthHeader.One && info.IsDirectory)
         {
             var contents = provider.GetDirectoryContents(subpath);
@@ -59,7 +58,8 @@ public sealed class PropFindHandler(WebDAVFileProvider provider) : IPropFindHand
             foreach (var child in contents)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                responses.Add(CreateResponse(child, href.TrimEnd('/') + "/" + Uri.EscapeDataString(child.Name), selection, names));
+                var childPath = subpath.Length == 0 ? child.Name : subpath + "/" + child.Name;
+                responses.Add(await CreateResponseAsync(child, childPath, href.TrimEnd('/') + "/" + Uri.EscapeDataString(child.Name), selection, names, cancellationToken));
             }
         }
 
@@ -109,7 +109,7 @@ public sealed class PropFindHandler(WebDAVFileProvider provider) : IPropFindHand
     private static XmlQualifiedName[] Names(XmlElement[]? elements) =>
         elements?.Select(element => new XmlQualifiedName(element.LocalName, element.NamespaceURI)).Distinct().ToArray() ?? [];
 
-    private static Response CreateResponse(IFileInfo info, string href, PropFindChoice selection, XmlQualifiedName[] requested)
+    private async Task<Response> CreateResponseAsync(IFileInfo info, string subpath, string href, PropFindChoice selection, XmlQualifiedName[] requested, CancellationToken cancellationToken)
     {
         if (info.IsDirectory && !href.EndsWith('/'))
         {
@@ -117,9 +117,42 @@ public sealed class PropFindHandler(WebDAVFileProvider provider) : IPropFindHand
         }
 
         var document = new XmlDocument();
-        var available = PropertyNames.Where(name => !info.IsDirectory || name is not ("getcontentlength" or "getcontenttype"))
-            .Select(name => new XmlQualifiedName(name, Dav)).ToArray();
-        var names = selection == PropFindChoice.Prop ? requested : available.Concat(requested).Distinct().ToArray();
+        var available = PropertyNames.Where(name => !info.IsDirectory || name != "getcontentlength")
+            .Select(name => new XmlQualifiedName(name, Dav)).ToList();
+        bool Needs(string name, string ns = Dav) => selection != PropFindChoice.Prop || requested.Contains(new XmlQualifiedName(name, ns));
+        var properties = info as IWebDAVProperties;
+        var creationDate = Needs("creationdate") || Needs("Win32CreationTime", Microsoft) ? properties?.CreationDate : null;
+        if (creationDate is not null)
+        {
+            available.Add(new XmlQualifiedName("creationdate", Dav));
+            available.Add(new XmlQualifiedName("Win32CreationTime", Microsoft));
+        }
+        var entityTag = Needs("getetag") ? await entityTagGenerator.GetEntityTagAsync(info, cancellationToken) : null;
+        if (entityTag is not null)
+        {
+            available.Add(new XmlQualifiedName("getetag", Dav));
+        }
+        var lockDiscovery = services.GetService<IWebDAVLockDiscovery>();
+        var locks = Needs("lockdiscovery")
+            ? lockDiscovery?.GetActiveLocks(subpath) ?? (lockDiscovery is null && !options.Value.SupportsClass2 && options.Value.SupportedLocks.Count == 0 ? Array.Empty<ActiveLock>() : null)
+            : null;
+        if (locks is not null)
+        {
+            available.Add(new XmlQualifiedName("lockdiscovery", Dav));
+        }
+        var lastAccessTime = Needs("Win32LastAccessTime", Microsoft) ? properties?.LastAccessTime : null;
+        var lastWriteTime = Needs("Win32LastModifiedTime", Microsoft) ? properties?.LastWriteTime : null;
+        var attributes = Needs("Win32FileAttributes", Microsoft) ? properties?.Attributes : null;
+        if (lastAccessTime is not null) available.Add(new XmlQualifiedName("Win32LastAccessTime", Microsoft));
+        if (lastWriteTime is not null) available.Add(new XmlQualifiedName("Win32LastModifiedTime", Microsoft));
+        if (attributes is not null) available.Add(new XmlQualifiedName("Win32FileAttributes", Microsoft));
+
+        var names = selection switch
+        {
+            PropFindChoice.Prop => requested,
+            PropFindChoice.PropName => available.ToArray(),
+            _ => allPropNames.GetNames(available).Where(available.Contains).Concat(requested).Distinct().ToArray()
+        };
         var found = new List<XmlElement>();
         var missing = new List<XmlElement>();
         foreach (var name in names)
@@ -135,10 +168,40 @@ public sealed class PropFindHandler(WebDAVFileProvider provider) : IPropFindHand
                 switch (name.Name)
                 {
                     case "displayname": element.InnerText = info.Name; break;
+                    case "creationdate": element.InnerText = creationDate!.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", CultureInfo.InvariantCulture); break;
+                    case "getetag": element.InnerText = entityTag!; break;
                     case "getlastmodified": element.InnerText = info.LastModified.UtcDateTime.ToString("R", CultureInfo.InvariantCulture); break;
                     case "getcontentlength": element.InnerText = info.Length.ToString(CultureInfo.InvariantCulture); break;
-                    case "getcontenttype": element.InnerText = GetHandler.ContentType(info.Name); break;
+                    case "getcontenttype": element.InnerText = info.IsDirectory ? "httpd/unix-directory" : GetHandler.ContentType(info.Name); break;
                     case "resourcetype" when info.IsDirectory: element.AppendChild(document.CreateElement("collection", Dav)); break;
+                    case "supportedlock":
+                        foreach (var scope in options.Value.SupportedLocks.Distinct())
+                        {
+                            var entry = document.CreateElement("lockentry", Dav);
+                            var lockScope = document.CreateElement("lockscope", Dav);
+                            var scopeName = scope switch { WebDAVLockScope.Exclusive => "exclusive", WebDAVLockScope.Shared => "shared", _ => throw new InvalidOperationException("Invalid configured lock scope.") };
+                            lockScope.AppendChild(document.CreateElement(scopeName, Dav));
+                            var lockType = document.CreateElement("locktype", Dav);
+                            lockType.AppendChild(document.CreateElement("write", Dav));
+                            entry.AppendChild(lockScope);
+                            entry.AppendChild(lockType);
+                            element.AppendChild(entry);
+                        }
+                        break;
+                    case "lockdiscovery":
+                        foreach (var activeLock in locks!)
+                        {
+                            var lockDocument = new XmlDocument();
+                            using var writer = lockDocument.CreateNavigator()!.AppendChild();
+                            ActiveLockSerializer.Serialize(writer, activeLock);
+                            writer.Close();
+                            element.AppendChild(document.ImportNode(lockDocument.DocumentElement!, true));
+                        }
+                        break;
+                    case "Win32CreationTime": element.InnerText = creationDate!.Value.UtcDateTime.ToString("R", CultureInfo.InvariantCulture); break;
+                    case "Win32LastAccessTime": element.InnerText = lastAccessTime!.Value.UtcDateTime.ToString("R", CultureInfo.InvariantCulture); break;
+                    case "Win32LastModifiedTime": element.InnerText = lastWriteTime!.Value.UtcDateTime.ToString("R", CultureInfo.InvariantCulture); break;
+                    case "Win32FileAttributes": element.InnerText = ((uint)attributes!.Value).ToString("X8", CultureInfo.InvariantCulture); break;
                 }
             }
             found.Add(element);

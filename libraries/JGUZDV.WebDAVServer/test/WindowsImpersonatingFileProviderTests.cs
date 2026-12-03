@@ -32,9 +32,16 @@ public class WindowsImpersonatingFileProviderTests
         var info = provider.GetFileInfo("file");
         Assert.True(info.Exists);
         Assert.Equal("file", info.Name);
+        var properties = Assert.IsAssignableFrom<IWebDAVProperties>(info);
+        Assert.Equal(DateTimeOffset.UnixEpoch, properties.CreationDate);
+        Assert.Equal(DateTimeOffset.UnixEpoch.AddDays(1), properties.LastAccessTime);
+        Assert.Equal(DateTimeOffset.UnixEpoch.AddDays(2), properties.LastWriteTime);
+        Assert.Equal(FileAttributes.Normal, properties.Attributes);
         var contents = provider.GetDirectoryContents("");
         Assert.True(contents.Exists);
-        Assert.Equal("file", Assert.Single(contents).Name);
+        var child = Assert.Single(contents);
+        Assert.Equal("file", child.Name);
+        Assert.Equal(DateTimeOffset.UnixEpoch.AddDays(1), Assert.IsAssignableFrom<IWebDAVProperties>(child).LastAccessTime);
         Assert.False(provider.Watch("*").HasChanged);
 
         await using (var read = info.CreateReadStream())
@@ -90,6 +97,14 @@ public class WindowsImpersonatingFileProviderTests
             Assert.Equal(DirectoryCreationResult.Created, files.CreateDirectory("home/directory"));
             Assert.True(Directory.Exists(Path.Combine(root, "directory")));
             Assert.True(files.GetFileInfo("home/directory").IsDirectory);
+            var properties = Assert.IsAssignableFrom<IWebDAVProperties>(files.GetFileInfo("home/test.txt"));
+            Assert.Equal(File.GetAttributes(Path.Combine(root, "test.txt")), properties.Attributes);
+            var cachedWriteTime = properties.LastWriteTime;
+            File.SetLastWriteTimeUtc(Path.Combine(root, "test.txt"), new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc));
+            Assert.Equal(cachedWriteTime, properties.LastWriteTime);
+            Assert.Equal(new DateTimeOffset(2020, 1, 2, 3, 4, 5, TimeSpan.Zero), Assert.IsAssignableFrom<IWebDAVProperties>(files.GetFileInfo("home/test.txt")).LastWriteTime);
+            Assert.Equal(File.GetAttributes(Path.Combine(root, "directory")), Assert.IsAssignableFrom<IWebDAVProperties>(files.GetFileInfo("home/directory")).Attributes);
+            Assert.Equal(File.GetAttributes(Path.Combine(root, "test.txt")), Assert.IsAssignableFrom<IWebDAVProperties>(entry).Attributes);
         }
         finally
         {
@@ -194,8 +209,12 @@ public class WindowsImpersonatingFileProviderTests
     }
 
     [SupportedOSPlatform("windows")]
-    private sealed class CheckedFileInfo : IFileInfo
+    private sealed class CheckedFileInfo : IFileInfo, IWebDAVProperties
     {
+        public DateTimeOffset? CreationDate { get { AssertImpersonating(); return DateTimeOffset.UnixEpoch; } }
+        public DateTimeOffset? LastAccessTime { get { AssertImpersonating(); return DateTimeOffset.UnixEpoch.AddDays(1); } }
+        public DateTimeOffset? LastWriteTime { get { AssertImpersonating(); return DateTimeOffset.UnixEpoch.AddDays(2); } }
+        public FileAttributes? Attributes { get { AssertImpersonating(); return FileAttributes.Normal; } }
         public bool Exists { get { AssertImpersonating(); return true; } }
         public long Length { get { AssertImpersonating(); return 3; } }
         public string? PhysicalPath { get { AssertImpersonating(); return null; } }
