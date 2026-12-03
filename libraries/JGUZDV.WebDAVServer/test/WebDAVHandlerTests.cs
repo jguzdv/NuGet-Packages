@@ -57,6 +57,10 @@ public class WebDAVHandlerTests
             Assert.NotSame(first, secondScope.ServiceProvider.GetRequiredService(service));
         }
 
+        Assert.Equal(ServiceLifetime.Scoped, Assert.Single(services, descriptor => descriptor.ServiceType == typeof(TransferHandler)).Lifetime);
+        var transfer = firstScope.ServiceProvider.GetRequiredService<TransferHandler>();
+        Assert.Same(transfer, firstScope.ServiceProvider.GetRequiredService<TransferHandler>());
+        Assert.NotSame(transfer, secondScope.ServiceProvider.GetRequiredService<TransferHandler>());
         Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(ILockHandler));
         Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(IUnlockHandler));
     }

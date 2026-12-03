@@ -194,9 +194,10 @@ public class WebDAVPropertyTests
         var explicitRequest = await FindAsync(client, "/dav/virtual/item", "<propfind xmlns=\"DAV:\"><prop><getetag/><lockdiscovery/></prop></propfind>", null, token);
         var stats = explicitRequest.Descendants(dav + "propstat").ToArray();
         Assert.Equal("\"virtual-v1\"", stats[0].Descendants(dav + "getetag").Single().Value);
-        Assert.Single(stats);
+        Assert.Equal(2, stats.Length);
         Assert.Equal("HTTP/1.1 200 OK", stats[0].Element(dav + "status")!.Value);
-        Assert.Empty(stats[0].Descendants(dav + "lockdiscovery").Single().Elements());
+        Assert.Equal("HTTP/1.1 404 Not Found", stats[1].Element(dav + "status")!.Value);
+        Assert.Single(stats[1].Descendants(dav + "lockdiscovery"));
         var names = await FindAsync(client, "/dav/virtual/item", "<propfind xmlns=\"DAV:\"><propname/></propfind>", null, token);
         Assert.Single(names.Descendants(dav + "getetag"));
     }

@@ -130,6 +130,15 @@ public class WebDAVReadHandlerTests
             Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
             using var invalidBody = await PropFindAsync(client, "/dav", "0", "<propfind xmlns=\"DAV:\"><allprop/><propname/></propfind>", token);
             Assert.Equal(HttpStatusCode.BadRequest, invalidBody.StatusCode);
+            foreach (var body in new[] { "<unclosed>", "<d:propfind xmlns:d=\"DAV:\"><d:prop><x:name xmlns:x=\"\"/></d:prop></d:propfind>" })
+            {
+                using var malformedRequest = new HttpRequestMessage(new HttpMethod("PROPFIND"), "/dav/mounted/");
+                malformedRequest.Headers.TryAddWithoutValidation("Depth", "0");
+                malformedRequest.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(body));
+                malformedRequest.Content.Headers.TryAddWithoutValidation("Content-Type", "application/xml");
+                using var malformedResponse = await client.SendAsync(malformedRequest, token);
+                Assert.Equal(HttpStatusCode.BadRequest, malformedResponse.StatusCode);
+            }
             using var included = await PropFindAsync(client, "/dav/mounted/file%20name.txt", "0", "<propfind xmlns=\"DAV:\" xmlns:x=\"urn:test\"><allprop/><include><x:unknown/></include></propfind>", token);
             var includedXml = XDocument.Parse(await included.Content.ReadAsStringAsync(token));
             Assert.Equal("HTTP/1.1 404 Not Found", includedXml.Descendants(dav + "propstat").Last().Element(dav + "status")!.Value);

@@ -3,10 +3,10 @@ using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
 
 namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 
-internal static class TransferHandler
+/// <summary>Implements the shared behavior for COPY and MOVE requests.</summary>
+public sealed class TransferHandler(WebDAVFileProvider provider, WebDAVLockValidator? locks = null, DistributedCacheWebDAVLockStore? lockStore = null)
 {
-    internal static async Task<IResult> HandleAsync(WebDAVFileProvider provider, WebDAVPath path, Stream body, CopyMoveHeaders headers, TransferType transferType, CancellationToken token,
-        WebDAVLockValidator? locks = null, DistributedCacheWebDAVLockStore? lockStore = null)
+    internal async Task<IResult> HandleAsync(WebDAVPath path, Stream body, CopyMoveHeaders headers, TransferType transferType, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (transferType is not (TransferType.Copy or TransferType.Move))
@@ -62,6 +62,8 @@ internal static class TransferHandler
             return Results.StatusCode(StatusCodes.Status412PreconditionFailed);
         }
 
+        var sourceIdentity = lockStore is null ? null : provider.GetLockIdentity(source);
+        var targetIdentity = lockStore is null ? null : provider.GetLockIdentity(target);
         try
         {
             var recursive = transferType == TransferType.Move || headers.Depth != DepthHeader.Zero;
@@ -92,8 +94,8 @@ internal static class TransferHandler
         {
             return Results.Conflict();
         }
-        if (exists && lockStore is not null) await lockStore.RemoveRootedLocksAsync(target, token);
-        if (transferType == TransferType.Move && lockStore is not null) await lockStore.RemoveRootedLocksAsync(source, token);
+        if (exists && lockStore is not null && targetIdentity is not null) await lockStore.RemoveRootedLocksAsync(targetIdentity, token);
+        if (transferType == TransferType.Move && lockStore is not null && sourceIdentity is not null) await lockStore.RemoveRootedLocksAsync(sourceIdentity, token);
         return Results.StatusCode(exists ? StatusCodes.Status204NoContent : StatusCodes.Status201Created);
     }
 }

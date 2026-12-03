@@ -36,6 +36,12 @@ public sealed class LockHandler(DistributedCacheWebDAVLockStore store, WebDAVLoc
             return Task.FromResult<IResult>(Results.BadRequest());
         }
 
+        var identity = provider.GetLockIdentity(path.Value);
+        if (identity is null)
+        {
+            return Task.FromResult<IResult>(Results.StatusCode(StatusCodes.Status501NotImplemented));
+        }
+
         return store.UpdateAsync<IResult>(async locks =>
         {
             var submitted = await validator.EvaluateIfAsync(locks, path, headers, cancellationToken);
@@ -55,7 +61,7 @@ public sealed class LockHandler(DistributedCacheWebDAVLockStore store, WebDAVLoc
             }
             if (request is null)
             {
-                var matching = locks.Where(item => store.SamePath(item.Path, path.Value) && submitted.Contains(item.Token)).ToArray();
+                var matching = locks.Where(item => store.SamePath(item.Path, identity) && submitted.Contains(item.Token)).ToArray();
                 if (matching.Length != 1)
                 {
                     return Results.StatusCode(StatusCodes.Status412PreconditionFailed);
@@ -72,8 +78,8 @@ public sealed class LockHandler(DistributedCacheWebDAVLockStore store, WebDAVLoc
                 return Results.StatusCode(StatusCodes.Status501NotImplemented);
             }
             var infinite = headers.Depth != DepthHeader.Zero;
-            var conflicting = locks.Where(item => (store.Applies(item, path.Value) ||
-                (infinite && store.IsDescendant(item.Path, path.Value))) && (!shared || !item.Shared)).ToArray();
+            var conflicting = locks.Where(item => (store.Applies(item, identity) ||
+                (infinite && store.IsDescendant(item.Path, identity))) && (!shared || !item.Shared)).ToArray();
             if (conflicting.Length > 0)
             {
                 return WebDAVErrorResult.Create(new Error
@@ -102,7 +108,7 @@ public sealed class LockHandler(DistributedCacheWebDAVLockStore store, WebDAVLoc
                 catch (IOException) when (provider.GetFileInfo(path.Value).Exists) { return Results.Conflict(); }
             }
 
-            var item = new StoredWebDAVLock(path.Value, headers.ResourceHref, "opaquelocktoken:" + Guid.NewGuid(),
+            var item = new StoredWebDAVLock(identity, headers.ResourceHref, "opaquelocktoken:" + Guid.NewGuid(),
                 shared, infinite, request.Owner?.OuterXml, store.UtcNow + lifetime);
             locks.Add(item);
             return Response(item, exists ? StatusCodes.Status200OK : StatusCodes.Status201Created, true);

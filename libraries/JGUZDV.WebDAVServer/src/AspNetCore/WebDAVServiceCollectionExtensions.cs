@@ -29,6 +29,7 @@ public static class WebDAVServiceCollectionExtensions
         services.TryAddScoped<IPropFindHandler, PropFindHandler>();
         services.TryAddScoped<IPropPatchHandler, PropPatchHandler>();
         services.TryAddScoped<IHeadHandler, GetHandler>();
+        services.TryAddScoped<TransferHandler>();
         services.TryAddScoped<ICopyHandler, CopyHandler>();
         services.TryAddScoped<IMoveHandler, MoveHandler>();
 
@@ -74,7 +75,7 @@ public static class WebDAVServiceCollectionExtensions
                 "The WebDAV lock timeout must be between one second and 365 days.");
         builder.Services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         builder.Services.TryAddSingleton<DistributedCacheWebDAVLockStore>();
-        builder.Services.TryAddSingleton<IWebDAVLockDiscovery>(services => services.GetRequiredService<DistributedCacheWebDAVLockStore>());
+        builder.Services.TryAddScoped<IWebDAVLockDiscovery, WebDAVLockDiscovery>();
         builder.Services.TryAddScoped<WebDAVLockValidator>();
         builder.Services.TryAddScoped<ILockHandler, LockHandler>();
         builder.Services.TryAddScoped<IUnlockHandler, UnlockHandler>();

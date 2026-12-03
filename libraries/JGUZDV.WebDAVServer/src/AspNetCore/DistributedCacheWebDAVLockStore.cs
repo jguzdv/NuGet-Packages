@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 namespace JGUZDV.WebDAVServer.AspNetCore;
 
 /// <summary>Stores best-effort WebDAV locks in a shared cache. Updates are serialized locally, not across servers.</summary>
-public sealed class DistributedCacheWebDAVLockStore(IDistributedCache cache, IOptions<WebDAVServerOptions> options, TimeProvider timeProvider) : IWebDAVLockDiscovery, IDisposable
+public sealed class DistributedCacheWebDAVLockStore(IDistributedCache cache, IOptions<WebDAVServerOptions> options, TimeProvider timeProvider) : IDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -25,6 +25,10 @@ public sealed class DistributedCacheWebDAVLockStore(IDistributedCache cache, IOp
         var locks = bytes is null ? [] : JsonSerializer.Deserialize<List<StoredWebDAVLock>>(bytes)
             ?? throw new InvalidDataException("The WebDAV lock cache contains null lock state.");
         locks.RemoveAll(item => item.ExpiresAt <= UtcNow);
+        if (locks.Any(item => item.Path is null || !item.Path.StartsWith("physical:", StringComparison.Ordinal)))
+        {
+            throw new InvalidDataException("The WebDAV lock cache contains legacy logical-path locks. Wait for them to expire or clear the cache before enabling physical-path locking.");
+        }
         return locks;
     }
 
@@ -62,10 +66,6 @@ public sealed class DistributedCacheWebDAVLockStore(IDistributedCache cache, IOp
         locks.RemoveAll(item => SamePath(item.Path, path) || IsDescendant(item.Path, path));
         return Task.FromResult(true);
     }, cancellationToken);
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<ActiveLock>?> GetActiveLocksAsync(string path, CancellationToken cancellationToken = default) =>
-        (await ReadAsync(cancellationToken)).Where(item => Applies(item, path)).Select(ToActiveLock).ToArray();
 
     internal ActiveLock ToActiveLock(StoredWebDAVLock item)
     {

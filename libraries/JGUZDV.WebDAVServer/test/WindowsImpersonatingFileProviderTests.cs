@@ -83,6 +83,12 @@ public class WindowsImpersonatingFileProviderTests
         try
         {
             using var identity = WindowsIdentity.GetCurrent();
+            using var wrapped = new WindowsImpersonatingFileProvider(identity.AccessToken, () => new WritablePhysicalFileProvider(root));
+            Assert.Null(wrapped.GetFileInfo("").PhysicalPath);
+            var missing = wrapped.GetFileInfo("missing.txt");
+            Assert.False(missing.Exists);
+            Assert.Equal(Path.Combine(root, "missing.txt"), missing.PhysicalPath);
+            Assert.Null(wrapped.GetFileInfo("../escape.txt").PhysicalPath);
             using var files = new FileProviderBuilder()
                 .Mount("home", () => new WindowsImpersonatingFileProvider(identity.AccessToken, () => new WritablePhysicalFileProvider(root)))
                 .Build();
@@ -145,6 +151,7 @@ public class WindowsImpersonatingFileProviderTests
         Assert.Throws<InvalidOperationException>(() => new WindowsImpersonatingFileProvider(identity.AccessToken, () => throw new InvalidOperationException("factory failed")));
         Assert.Throws<InvalidOperationException>(() => new WindowsImpersonatingFileProvider(identity.AccessToken, () => null!));
         using var provider = new WindowsImpersonatingFileProvider(identity.AccessToken, () => new NullFileProvider());
+        Assert.Null(provider.GetFileInfo("file").PhysicalPath);
         Assert.Throws<NotSupportedException>(() => provider.CreateWriteStream("file"));
         Assert.Equal(DirectoryCreationResult.Forbidden, provider.CreateDirectory("directory"));
     }

@@ -85,6 +85,25 @@ public class WebDAVXmlTests
         Assert.Equal(0, handler.Calls);
     }
 
+    [Theory]
+    [InlineData("<unclosed>")]
+    [InlineData("<d:propfind xmlns:d=\"DAV:\"><d:prop><x:name xmlns:x=\"\"/></d:prop></d:propfind>")]
+    public async Task MalformedPropFindWithXmlMediaTypeReturnsBadRequest(string xml)
+    {
+        var handler = new RecordingXmlHandler();
+        await using var app = await StartAsync(handler);
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+        using var request = new HttpRequestMessage(new HttpMethod("PROPFIND"), "/dav/file");
+        request.Headers.TryAddWithoutValidation("Depth", "0");
+        request.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(xml));
+        request.Content.Headers.TryAddWithoutValidation("Content-Type", "application/xml");
+
+        using var result = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+        Assert.Equal(0, handler.Calls);
+    }
+
     [Fact]
     public async Task LargeBodyIsRejectedBeforeHandler()
     {

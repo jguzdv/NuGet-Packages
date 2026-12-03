@@ -24,6 +24,27 @@ public sealed class WebDAVFileProvider : IFileProvider, IWritableFileProvider
     /// <inheritdoc />
     public IChangeToken Watch(string filter) => _provider.Watch(filter);
 
+    internal string? GetLockIdentity(string subpath)
+    {
+        var physical = _provider.GetFileInfo(subpath).PhysicalPath;
+        if (physical is null || !Path.IsPathFullyQualified(physical))
+        {
+            return null;
+        }
+        try
+        {
+            return "physical:" + Path.GetFullPath(physical).Replace('\\', '/').TrimEnd('/');
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+        catch (NotSupportedException)
+        {
+            return null;
+        }
+    }
+
     /// <inheritdoc />
     public Stream CreateWriteStream(string subpath, FileMode fileMode = FileMode.CreateNew) => _provider.CreateWriteStream(subpath, fileMode);
 

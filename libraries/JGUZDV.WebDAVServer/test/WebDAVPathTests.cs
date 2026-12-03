@@ -186,7 +186,7 @@ public class WebDAVPathTests
                 var expected = path == "/a%5Cfile" ? HttpStatusCode.BadRequest : method switch
                 {
                     "OPTIONS" => HttpStatusCode.OK,
-                    "LOCK" => HttpStatusCode.PreconditionFailed,
+                    "LOCK" => HttpStatusCode.NotImplemented,
                     "UNLOCK" => HttpStatusCode.BadRequest,
                     "GET" or "HEAD" => HttpStatusCode.NotFound,
                     "MKCOL" or "PUT" => path == "" ? HttpStatusCode.MethodNotAllowed : HttpStatusCode.Conflict,

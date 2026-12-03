@@ -57,6 +57,149 @@ public class WebDAVLockTests
     }
 
     [Fact]
+    public async Task PhysicalPathsIsolateUsersAndShareLocksAcrossAliases()
+    {
+        await using var host = await LockHost.StartAsync();
+        var otherRoot = Path.Combine(host.Root, "other-user");
+        Directory.CreateDirectory(Path.Combine(otherRoot, "tree"));
+        File.WriteAllText(Path.Combine(otherRoot, "file.txt"), "other");
+        File.WriteAllText(Path.Combine(otherRoot, "tree", "child.txt"), "other child");
+        await using var other = await host.AddServerAsync(root: otherRoot);
+
+        var first = await AcquireAsync(host.First, "/dav/files/file.txt");
+        Assert.Empty((await DiscoverAsync(other.Client, "/dav/files/file.txt")).Descendants(Dav + "activelock"));
+        var second = await AcquireAsync(other.Client, "/dav/files/file.txt");
+        Assert.NotEqual(first, second);
+        Assert.Single((await DiscoverAsync(host.Second, "/dav/alias/file.txt")).Descendants(Dav + "activelock"));
+        await ExpectAsync(host.Second, "PUT", "/dav/alias/file.txt", HttpStatusCode.Locked, "blocked");
+        await ExpectAsync(other.Client, "PUT", "/dav/files/file.txt", HttpStatusCode.Locked, "blocked");
+        await ExpectAsync(host.Second, "PUT", "/dav/alias/file.txt", HttpStatusCode.NoContent, "changed", $"(<{first}>)");
+        await ExpectAsync(host.First, "DELETE", "/dav/files/file.txt", HttpStatusCode.NoContent, condition: $"(<{first}>)");
+        Assert.Single((await DiscoverAsync(other.Client, "/dav/files/file.txt")).Descendants(Dav + "activelock"));
+        await ExpectAsync(other.Client, "UNLOCK", "/dav/files/file.txt", HttpStatusCode.NoContent, lockToken: second);
+
+        var tree = await AcquireAsync(host.First, "/dav/files/tree", depth: "infinity");
+        await ExpectAsync(host.Second, "PUT", "/dav/alias/tree/child.txt", HttpStatusCode.Locked, "blocked");
+        await ExpectAsync(other.Client, "PUT", "/dav/files/tree/child.txt", HttpStatusCode.NoContent, "independent");
+        await ExpectAsync(host.Second, "PUT", "/dav/alias/tree/new.txt", HttpStatusCode.Created, "new", $"(<{tree}>)");
+        await ExpectAsync(host.Second, "UNLOCK", "/dav/alias/tree", HttpStatusCode.NoContent, lockToken: tree);
+
+        var parentPath = "/dav/parent/" + Uri.EscapeDataString(Path.GetFileName(host.Root));
+        var parent = await AcquireAsync(host.First, parentPath);
+        await ExpectAsync(host.Second, "PUT", "/dav/files/new-root-file.txt", HttpStatusCode.Locked, "blocked");
+        var tagged = $"<{host.Second.BaseAddress}{parentPath.TrimStart('/')}> (<{parent}>)";
+        await ExpectAsync(host.Second, "PUT", "/dav/files/new-root-file.txt", HttpStatusCode.Created, "created", tagged);
+        await ExpectAsync(host.First, "UNLOCK", parentPath, HttpStatusCode.NoContent, lockToken: parent);
+    }
+
+    [Fact]
+    public async Task RequestScopedMountsSeparateUsersAtTheSameUrl()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "webdav-users-" + Guid.NewGuid());
+        var firstRoot = Path.Combine(root, "first");
+        var secondRoot = Path.Combine(root, "second");
+        Directory.CreateDirectory(firstRoot);
+        Directory.CreateDirectory(secondRoot);
+        File.WriteAllText(Path.Combine(firstRoot, "file.txt"), "first");
+        File.WriteAllText(Path.Combine(secondRoot, "file.txt"), "second");
+        try
+        {
+            var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+            builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
+            builder.Logging.ClearProviders();
+            builder.Services.AddDistributedMemoryCache();
+            builder.Services.AddWebDAVServer().AddFileProvider(files => files.Mount("/home", services =>
+            {
+                var context = services.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>().HttpContext!;
+                var userRoot = context.Request.Headers["X-Test-User"] == "first" ? firstRoot : secondRoot;
+                return new WritablePhysicalFileProvider(userRoot);
+            })).AddClass2Support();
+            await using var app = builder.Build();
+            app.MapWebDav("/dav");
+            await app.StartAsync(Cancellation);
+            using var first = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+            using var second = new HttpClient { BaseAddress = first.BaseAddress };
+            first.DefaultRequestHeaders.Add("X-Test-User", "first");
+            second.DefaultRequestHeaders.Add("X-Test-User", "second");
+
+            var firstToken = await AcquireAsync(first, "/dav/home/file.txt");
+            Assert.Empty((await DiscoverAsync(second, "/dav/home/file.txt")).Descendants(Dav + "activelock"));
+            await ExpectAsync(second, "LOCK", "/dav/home/file.txt", HttpStatusCode.PreconditionFailed, condition: $"(<{firstToken}>)");
+            await ExpectAsync(second, "UNLOCK", "/dav/home/file.txt", HttpStatusCode.Conflict, lockToken: firstToken);
+            var secondToken = await AcquireAsync(second, "/dav/home/file.txt");
+            await ExpectAsync(first, "PUT", "/dav/home/file.txt", HttpStatusCode.Locked, "blocked");
+            await ExpectAsync(second, "PUT", "/dav/home/file.txt", HttpStatusCode.NoContent, "changed", $"(<{secondToken}>)");
+            await ExpectAsync(first, "UNLOCK", "/dav/home/file.txt", HttpStatusCode.NoContent, lockToken: firstToken);
+            await ExpectAsync(second, "PUT", "/dav/home/file.txt", HttpStatusCode.Locked, "still blocked");
+            Assert.Equal("first", File.ReadAllText(Path.Combine(firstRoot, "file.txt")));
+            Assert.Equal("changed", File.ReadAllText(Path.Combine(secondRoot, "file.txt")));
+            await ExpectAsync(first, "LOCK", "/dav", HttpStatusCode.NotImplemented, LockBody());
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public async Task InvalidPhysicalPathsReturnUnsupportedForLocking()
+    {
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+        builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
+        builder.Logging.ClearProviders();
+        builder.Services.AddDistributedMemoryCache();
+        builder.Services.AddWebDAVServer().AddFileProvider(files => files.Mount("/invalid", services =>
+        {
+            var context = services.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>().HttpContext!;
+            var path = context.Request.Headers["X-Test-Path"] == "relative" ? "relative.txt" : Path.Combine(Path.GetTempPath(), "bad\0path");
+            return new InvalidPathProvider(path);
+        })).AddClass2Support();
+        await using var app = builder.Build();
+        app.MapWebDav("/dav");
+        await app.StartAsync(Cancellation);
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+        foreach (var pathType in new[] { "relative", "invalid" })
+        {
+            client.DefaultRequestHeaders.Remove("X-Test-Path");
+            client.DefaultRequestHeaders.Add("X-Test-Path", pathType);
+            await ExpectAsync(client, "LOCK", "/dav/invalid/file.txt", HttpStatusCode.NotImplemented, LockBody());
+            await ExpectAsync(client, "PUT", "/dav/invalid/file.txt", HttpStatusCode.NotImplemented, "blocked");
+        }
+    }
+
+    [Fact]
+    public async Task ImpersonatedMountSharesPhysicalLockIdentity()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        await using var host = await LockHost.StartAsync();
+        using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        await using var impersonated = await host.AddServerAsync(impersonation: identity.AccessToken);
+        var tree = await AcquireAsync(host.First, "/dav/files/tree", depth: "infinity");
+        await ExpectAsync(impersonated.Client, "PUT", "/dav/files/tree/child.txt", HttpStatusCode.Locked, "blocked");
+        await ExpectAsync(impersonated.Client, "PUT", "/dav/files/tree/new.txt", HttpStatusCode.Created, "created", $"(<{tree}>)");
+        await ExpectAsync(impersonated.Client, "UNLOCK", "/dav/files/tree", HttpStatusCode.NoContent, lockToken: tree);
+        await ExpectAsync(impersonated.Client, "LOCK", "/dav/files", HttpStatusCode.NotImplemented, LockBody(), depth: "infinity");
+        var created = await AcquireAsync(impersonated.Client, "/dav/files/locked-new.txt", expected: HttpStatusCode.Created);
+        await ExpectAsync(host.First, "PUT", "/dav/files/locked-new.txt", HttpStatusCode.Locked, "blocked");
+        await ExpectAsync(host.First, "UNLOCK", "/dav/files/locked-new.txt", HttpStatusCode.NoContent, lockToken: created);
+    }
+
+    [Fact]
+    public async Task ActiveLegacyLogicalLocksFailClosedUntilExpired()
+    {
+        await using var host = await LockHost.StartAsync();
+        var legacy = new[] { new { Path = "files/file.txt", Href = "/dav/files/file.txt", Token = "opaquelocktoken:legacy", Shared = false, InfiniteDepth = false, OwnerXml = (string?)null, ExpiresAt = host.Clock.GetUtcNow().AddSeconds(5) } };
+        await host.Cache.SetAsync("test-webdav-locks", System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(legacy),
+            new DistributedCacheEntryOptions(), Cancellation);
+
+        await ExpectAsync(host.First, "PUT", "/dav/files/file.txt", HttpStatusCode.InternalServerError, "blocked");
+        Assert.Equal("original", File.ReadAllText(Path.Combine(host.Root, "file.txt")));
+        host.Clock.Advance(TimeSpan.FromSeconds(6));
+        await ExpectAsync(host.First, "PUT", "/dav/files/file.txt", HttpStatusCode.NoContent, "expired");
+    }
+
+    [Fact]
     public async Task ExpirationAndCacheNamespacesAreRespected()
     {
         await using var host = await LockHost.StartAsync();
@@ -134,7 +277,7 @@ public class WebDAVLockTests
         await ExpectAsync(host.First, "UNLOCK", "/dav/files/tree/child.txt", HttpStatusCode.Conflict, lockToken: child);
         Assert.Empty((await DiscoverAsync(host.First, "/dav/files/moved.txt")).Descendants(Dav + "activelock"));
 
-        await ExpectAsync(host.Second, "DELETE", "/dav/files/file.txt", HttpStatusCode.NoContent, condition: $"(<{destination}>)");
+        await ExpectAsync(host.Second, "DELETE", "/dav/files/file.txt", HttpStatusCode.NoContent);
         Assert.False(File.Exists(Path.Combine(host.Root, "file.txt")));
         await ExpectAsync(host.First, "PUT", "/dav/files/file.txt", HttpStatusCode.Created, "recreated");
         Assert.Empty((await DiscoverAsync(host.First, "/dav/files/file.txt")).Descendants(Dav + "activelock"));
@@ -234,6 +377,24 @@ public class WebDAVLockTests
         return await client.SendAsync(request, Cancellation);
     }
 
+    private sealed class InvalidPathProvider(string path) : Microsoft.Extensions.FileProviders.IFileProvider
+    {
+        public Microsoft.Extensions.FileProviders.IFileInfo GetFileInfo(string subpath) => new InvalidPathFile(path);
+        public Microsoft.Extensions.FileProviders.IDirectoryContents GetDirectoryContents(string subpath) => Microsoft.Extensions.FileProviders.NotFoundDirectoryContents.Singleton;
+        public Microsoft.Extensions.Primitives.IChangeToken Watch(string filter) => Microsoft.Extensions.FileProviders.NullChangeToken.Singleton;
+    }
+
+    private sealed class InvalidPathFile(string path) : Microsoft.Extensions.FileProviders.IFileInfo
+    {
+        public bool Exists => true;
+        public long Length => 0;
+        public string PhysicalPath => path;
+        public string Name => "file.txt";
+        public DateTimeOffset LastModified => DateTimeOffset.UnixEpoch;
+        public bool IsDirectory => false;
+        public Stream CreateReadStream() => Stream.Null;
+    }
+
     private sealed class ManualTimeProvider : TimeProvider
     {
         private DateTimeOffset _now = DateTimeOffset.UtcNow;
@@ -257,6 +418,7 @@ public class WebDAVLockTests
         internal ManualTimeProvider Clock { get; } = new();
         private readonly IDistributedCache _cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
         private readonly List<Server> _servers = [];
+        internal IDistributedCache Cache => _cache;
         internal HttpClient First => _servers[0].Client;
         internal HttpClient Second => _servers[1].Client;
 
@@ -279,7 +441,8 @@ public class WebDAVLockTests
             }
         }
 
-        internal async Task<Server> AddServerAsync(string cacheKey = "test-webdav-locks")
+        internal async Task<Server> AddServerAsync(string cacheKey = "test-webdav-locks", string? root = null,
+            Microsoft.Win32.SafeHandles.SafeAccessTokenHandle? impersonation = null)
         {
             var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
             builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
@@ -289,8 +452,19 @@ public class WebDAVLockTests
             builder.Services.AddWebDAVServer()
                 .AddFileProvider(files =>
                 {
-                    files.MountWritablePhysicalDirectory("/files", Root)
-                        .MountPhysicalDirectory("/readonly", Root);
+                    if (impersonation is not null)
+                    {
+                        files.Mount("/files", () => OperatingSystem.IsWindows()
+                            ? new WindowsImpersonatingFileProvider(impersonation, () => new WritablePhysicalFileProvider(root ?? Root))
+                            : throw new PlatformNotSupportedException());
+                    }
+                    else
+                    {
+                        files.MountWritablePhysicalDirectory("/files", root ?? Root);
+                    }
+                    files.MountWritablePhysicalDirectory("/alias", root ?? Root)
+                        .MountPhysicalDirectory("/readonly", root ?? Root)
+                        .MountWritablePhysicalDirectory("/parent", Path.GetDirectoryName(root ?? Root)!);
                 })
                 .AddClass2Support();
             builder.Services.Configure<WebDAVServerOptions>(options =>
