@@ -5,7 +5,7 @@ using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
 namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 
 /// <summary>Deletes resources from writable providers.</summary>
-public sealed class DeleteHandler(WebDAVFileProvider provider) : IDeleteHandler
+public sealed class DeleteHandler(WebDAVFileProvider provider, WebDAVLockValidator? locks = null, DistributedCacheWebDAVLockStore? lockStore = null) : IDeleteHandler
 {
     /// <summary>Deletes the resource at the specified path.</summary>
     /// <param name="path">The decoded resource path.</param>
@@ -21,10 +21,15 @@ public sealed class DeleteHandler(WebDAVFileProvider provider) : IDeleteHandler
             return Results.BadRequest();
         }
 
-        var validation = await ResourceOperations.ValidateAsync(body, headers.ContentLength, headers, cancellationToken);
+        var validation = await ResourceOperations.ValidateAsync(body, headers.ContentLength, headers, cancellationToken, locks is not null);
         if (validation is not null)
         {
             return validation;
+        }
+        if (locks is not null)
+        {
+            validation = await locks.ValidateAsync(path, headers, cancellationToken, recursive: true);
+            if (validation is not null) return validation;
         }
 
         if (path.Value.Length == 0)
@@ -40,7 +45,6 @@ public sealed class DeleteHandler(WebDAVFileProvider provider) : IDeleteHandler
         try
         {
             ResourceOperations.DeleteTree(provider, path.Value, cancellationToken);
-            return Results.NoContent();
         }
         catch (NotSupportedException)
         {
@@ -58,5 +62,7 @@ public sealed class DeleteHandler(WebDAVFileProvider provider) : IDeleteHandler
         {
             return Results.NotFound();
         }
+        if (lockStore is not null) await lockStore.RemoveRootedLocksAsync(path.Value, cancellationToken);
+        return Results.NoContent();
     }
 }

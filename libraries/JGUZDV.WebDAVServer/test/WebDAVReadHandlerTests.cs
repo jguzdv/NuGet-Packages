@@ -34,8 +34,10 @@ public class WebDAVReadHandlerTests
             var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
             builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
             builder.Logging.ClearProviders();
-            builder.Services.AddFileProviders().MountPhysicalDirectory("/mounted", root).Mount("/empty", () => new FileProviderBuilder().Build());
-            builder.Services.AddWebDAVServer();
+            builder.Services.AddWebDAVServer().AddFileProvider(files =>
+            {
+                files.MountPhysicalDirectory("/mounted", root).Mount("/empty", () => new FileProviderBuilder().Build());
+            });
             await using var app = builder.Build();
             app.MapWebDav("/dav");
             await app.StartAsync(TestContext.Current.CancellationToken);
@@ -144,10 +146,11 @@ public class WebDAVReadHandlerTests
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
         builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
-        builder.Services.AddFileProviders()
-            .Mount("/virtual", () => new MemoryProvider())
-            .Mount("/nested", () => new FileProviderBuilder().Mount("/metadata", () => new MetadataProvider()).Build());
-        builder.Services.AddWebDAVServer();
+        builder.Services.AddWebDAVServer().AddFileProvider(files =>
+        {
+            files.Mount("/virtual", () => new MemoryProvider())
+                .Mount("/nested", () => new FileProviderBuilder().Mount("/metadata", () => new MetadataProvider()).Build());
+        });
         await using var app = builder.Build();
         app.MapWebDav("/dav");
         var token = TestContext.Current.CancellationToken;

@@ -7,7 +7,7 @@ using Microsoft.Net.Http.Headers;
 namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 
 /// <summary>Creates or replaces files in writable mounted providers.</summary>
-public sealed class PutHandler(WebDAVFileProvider provider) : IPutHandler
+public sealed class PutHandler(WebDAVFileProvider provider, WebDAVLockValidator? locks = null) : IPutHandler
 {
     /// <inheritdoc />
     public async Task<IResult> HandleAsync(WebDAVPath path, Stream body, PutHeaders headers, CancellationToken cancellationToken)
@@ -43,7 +43,12 @@ public sealed class PutHandler(WebDAVFileProvider provider) : IPutHandler
             return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
         }
 
-        if (headers.If is not null)
+        if (locks is not null)
+        {
+            var validation = await locks.ValidateAsync(path, headers, cancellationToken);
+            if (validation is not null) return validation;
+        }
+        else if (headers.If is not null)
         {
             return Results.StatusCode(StatusCodes.Status501NotImplemented);
         }

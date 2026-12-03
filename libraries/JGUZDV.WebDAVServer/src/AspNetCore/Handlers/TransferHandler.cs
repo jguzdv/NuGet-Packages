@@ -5,7 +5,8 @@ namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 
 internal static class TransferHandler
 {
-    internal static async Task<IResult> HandleAsync(WebDAVFileProvider provider, WebDAVPath path, Stream body, CopyMoveHeaders headers, TransferType transferType, CancellationToken token)
+    internal static async Task<IResult> HandleAsync(WebDAVFileProvider provider, WebDAVPath path, Stream body, CopyMoveHeaders headers, TransferType transferType, CancellationToken token,
+        WebDAVLockValidator? locks = null, DistributedCacheWebDAVLockStore? lockStore = null)
     {
         token.ThrowIfCancellationRequested();
         if (transferType is not (TransferType.Copy or TransferType.Move))
@@ -23,10 +24,16 @@ internal static class TransferHandler
             return Results.BadRequest();
         }
 
-        var validation = await ResourceOperations.ValidateAsync(body, headers.ContentLength, headers, token);
+        var validation = await ResourceOperations.ValidateAsync(body, headers.ContentLength, headers, token, locks is not null);
         if (validation is not null)
         {
             return validation;
+        }
+        if (locks is not null)
+        {
+            validation = await locks.ValidateAsync(path, headers, token, recursive: transferType == TransferType.Move,
+                destination: destination, protectSource: transferType == TransferType.Move);
+            if (validation is not null) return validation;
         }
 
         var source = path.Value;
@@ -85,6 +92,7 @@ internal static class TransferHandler
         {
             return Results.Conflict();
         }
+        if (transferType == TransferType.Move && lockStore is not null) await lockStore.RemoveRootedLocksAsync(source, token);
         return Results.StatusCode(exists ? StatusCodes.Status204NoContent : StatusCodes.Status201Created);
     }
 }

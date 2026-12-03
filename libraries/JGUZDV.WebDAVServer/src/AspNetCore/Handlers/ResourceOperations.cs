@@ -5,14 +5,14 @@ namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 
 internal static class ResourceOperations
 {
-    internal static async Task<IResult?> ValidateAsync(Stream body, long? contentLength, ConditionalRequestHeaders headers, CancellationToken token)
+    internal static async Task<IResult?> ValidateAsync(Stream body, long? contentLength, ConditionalRequestHeaders headers, CancellationToken token, bool handlesIf = false)
     {
         if (!HeaderParsing.ValidEntityTags(headers.IfMatch) || !HeaderParsing.ValidEntityTags(headers.IfNoneMatch))
         {
             return Results.BadRequest();
         }
 
-        if (headers.If is not null || headers.IfMatch.Count > 0 || headers.IfNoneMatch.Count > 0 || headers.IfUnmodifiedSince.Count > 0)
+        if ((!handlesIf && headers.If is not null) || headers.IfMatch.Count > 0 || headers.IfNoneMatch.Count > 0 || headers.IfUnmodifiedSince.Count > 0)
         {
             return Results.StatusCode(StatusCodes.Status501NotImplemented);
         }

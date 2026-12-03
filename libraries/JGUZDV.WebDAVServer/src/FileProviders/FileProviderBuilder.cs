@@ -1,29 +1,6 @@
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.FileProviders;
 
 namespace JGUZDV.WebDAVServer.FileProviders;
-
-/// <summary>Registers a configured mounted file provider with dependency injection.</summary>
-public static class FileProviderServiceCollectionExtensions
-{
-    /// <summary>Registers a scoped mounted file provider and returns its builder for configuration.</summary>
-    public static FileProviderBuilder AddFileProviders(this IServiceCollection services)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-        if (services.Any(descriptor => descriptor.ServiceType == typeof(MountedFileProvider)))
-        {
-            throw new InvalidOperationException("A mounted file provider is already registered.");
-        }
-
-        var builder = new FileProviderBuilder();
-        services.AddOptions();
-        services.TryAddScoped<IEntityTagGenerator, PrefixEntityTagGenerator>();
-        services.AddScoped(sp => builder.Build(sp));
-        services.AddScoped<WebDAVFileProvider>();
-        return builder;
-    }
-}
 
 /// <summary>Builds a virtual directory tree containing mounted file providers.</summary>
 public sealed class FileProviderBuilder

@@ -186,7 +186,8 @@ public class WebDAVPathTests
                 var expected = path == "/a%5Cfile" ? HttpStatusCode.BadRequest : method switch
                 {
                     "OPTIONS" => HttpStatusCode.OK,
-                    "LOCK" or "UNLOCK" => HttpStatusCode.NotImplemented,
+                    "LOCK" => HttpStatusCode.PreconditionFailed,
+                    "UNLOCK" => HttpStatusCode.BadRequest,
                     "GET" or "HEAD" => HttpStatusCode.NotFound,
                     "MKCOL" or "PUT" => path == "" ? HttpStatusCode.MethodNotAllowed : HttpStatusCode.Conflict,
                     "COPY" or "MOVE" => HttpStatusCode.BadRequest,
@@ -207,8 +208,8 @@ public class WebDAVPathTests
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
         builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
-        builder.Services.AddFileProviders();
-        builder.Services.AddWebDAVServer().AddClass2Support();
+        builder.Services.AddDistributedMemoryCache();
+        builder.Services.AddWebDAVServer().AddFileProvider(_ => { }).AddClass2Support();
         var app = builder.Build();
         app.MapGroup("/dav").MapGet("{**resource}", (WebDAVPath? resource) => resource?.Value ?? string.Empty);
         app.MapWebDav("/webdav");

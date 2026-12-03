@@ -5,7 +5,7 @@ using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
 namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 
 /// <summary>Creates collections in writable mounted providers.</summary>
-public sealed class MkColHandler(WebDAVFileProvider provider) : IMkColHandler
+public sealed class MkColHandler(WebDAVFileProvider provider, WebDAVLockValidator? locks = null) : IMkColHandler
 {
     /// <inheritdoc />
     public async Task<IResult> HandleAsync(WebDAVPath path, Stream body, MkColHeaders headers, CancellationToken cancellationToken)
@@ -34,7 +34,12 @@ public sealed class MkColHandler(WebDAVFileProvider provider) : IMkColHandler
             return Results.StatusCode(StatusCodes.Status412PreconditionFailed);
         }
 
-        if (headers.If is not null)
+        if (locks is not null)
+        {
+            var validation = await locks.ValidateAsync(path, headers, cancellationToken);
+            if (validation is not null) return validation;
+        }
+        else if (headers.If is not null)
         {
             return Results.StatusCode(StatusCodes.Status501NotImplemented);
         }

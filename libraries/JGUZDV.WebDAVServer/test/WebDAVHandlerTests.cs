@@ -38,8 +38,7 @@ public class WebDAVHandlerTests
     public void RegistersAllHandlersOnceWithScopedLifetimes()
     {
         var services = new ServiceCollection();
-        services.AddFileProviders();
-        WebDAVServerBuilder builder = services.AddWebDAVServer();
+        WebDAVServerBuilder builder = services.AddWebDAVServer().AddFileProvider(_ => { });
         Assert.Same(services, builder.Services);
         services.AddWebDAVServer();
 
@@ -66,8 +65,7 @@ public class WebDAVHandlerTests
     public void AddClass2SupportRegistersDefaultLockHandlersAndEnablesOptions()
     {
         var services = new ServiceCollection();
-        services.AddFileProviders();
-        var builder = services.AddWebDAVServer();
+        var builder = services.AddWebDAVServer().AddFileProvider(_ => { });
         Assert.Same(builder, builder.AddClass2Support());
 
         Assert.Equal(typeof(LockHandler), Assert.Single(services, descriptor => descriptor.ServiceType == typeof(ILockHandler)).ImplementationType);
@@ -81,8 +79,7 @@ public class WebDAVHandlerTests
     public void AddClass2SupportRegistersProvidedLockHandlers()
     {
         var services = new ServiceCollection();
-        services.AddFileProviders();
-        var builder = services.AddWebDAVServer();
+        var builder = services.AddWebDAVServer().AddFileProvider(_ => { });
         Assert.Same(builder, builder.AddClass2Support<CustomLockHandler, CustomUnlockHandler>());
 
         Assert.Equal(typeof(CustomLockHandler), Assert.Single(services, descriptor => descriptor.ServiceType == typeof(ILockHandler)).ImplementationType);

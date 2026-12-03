@@ -9,6 +9,7 @@ public abstract class ConditionalRequestHeaders
     /// <param name="request">The request whose headers are read.</param>
     protected ConditionalRequestHeaders(HttpRequest request)
     {
+        _request = request;
         if (request.Headers.TryGetValue("If", out var ifValues))
         {
             if (!IfHeader.TryParse(string.Join(" ", ifValues.ToArray()), out var ifHeader))
@@ -22,6 +23,20 @@ public abstract class ConditionalRequestHeaders
         IfNoneMatch = request.Headers.IfNoneMatch;
         IfModifiedSince = request.Headers.IfModifiedSince;
         IfUnmodifiedSince = request.Headers.IfUnmodifiedSince;
+    }
+
+    private readonly HttpRequest _request;
+
+    internal string ResourceHref => _request.PathBase.ToUriComponent() + _request.Path.ToUriComponent();
+
+    internal AspNetCore.WebDAVPath? ResolveResourceTag(Uri resource)
+    {
+        if (!Uri.TryCreate($"{_request.Scheme}://{_request.Host}{ResourceHref}", UriKind.Absolute, out var requestUri))
+        {
+            return null;
+        }
+        var absolute = resource.IsAbsoluteUri ? resource : new Uri(requestUri, resource);
+        return AspNetCore.WebDAVDestination.Resolve(_request.HttpContext, absolute.AbsoluteUri);
     }
 
     /// <summary>Gets the parsed WebDAV If header, if present.</summary>

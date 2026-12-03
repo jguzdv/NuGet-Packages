@@ -32,11 +32,12 @@ public class WebDAVPutTests
             var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
             builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
             builder.Logging.ClearProviders();
-            builder.Services.AddFileProviders()
-                .MountWritablePhysicalDirectory("/write", writable)
-                .Mount("/groups", () => new FileProviderBuilder().MountWritablePhysicalDirectory("/nested", nested).Build())
-                .MountPhysicalDirectory("/readonly", writable);
-            builder.Services.AddWebDAVServer();
+            builder.Services.AddWebDAVServer().AddFileProvider(files =>
+            {
+                files.MountWritablePhysicalDirectory("/write", writable)
+                    .Mount("/groups", () => new FileProviderBuilder().MountWritablePhysicalDirectory("/nested", nested).Build())
+                    .MountPhysicalDirectory("/readonly", writable);
+            });
             await using var app = builder.Build();
             app.MapWebDav("/dav");
             await app.StartAsync(TestContext.Current.CancellationToken);

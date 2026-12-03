@@ -6,7 +6,7 @@ namespace JGUZDV.WebDAVServer.AspNetCore;
 public interface IWebDAVLockDiscovery
 {
     /// <summary>Returns active locks for a decoded, root-relative path, or null when lock state is unavailable.</summary>
-    IReadOnlyList<ActiveLock>? GetActiveLocks(string path);
+    Task<IReadOnlyList<ActiveLock>?> GetActiveLocksAsync(string path, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Defines a lock type advertised in DAV:supportedlock.</summary>

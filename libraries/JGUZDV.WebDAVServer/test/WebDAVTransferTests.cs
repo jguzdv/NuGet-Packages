@@ -31,10 +31,12 @@ public class WebDAVTransferTests
             var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
             builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
             builder.Logging.ClearProviders();
-            builder.Services.AddFileProviders().MountWritablePhysicalDirectory("/write", writable)
-                .Mount("/groups", () => new FileProviderBuilder().MountWritablePhysicalDirectory("/mount", nested).Build())
-                .MountPhysicalDirectory("/readonly", writable);
-            builder.Services.AddWebDAVServer();
+            builder.Services.AddWebDAVServer().AddFileProvider(files =>
+            {
+                files.MountWritablePhysicalDirectory("/write", writable)
+                    .Mount("/groups", () => new FileProviderBuilder().MountWritablePhysicalDirectory("/mount", nested).Build())
+                    .MountPhysicalDirectory("/readonly", writable);
+            });
             await using var app = builder.Build();
             app.MapWebDav("/dav");
             await app.StartAsync(TestContext.Current.CancellationToken);
@@ -118,8 +120,7 @@ public class WebDAVTransferTests
             var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
             builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
             builder.Logging.ClearProviders();
-            builder.Services.AddFileProviders().MountWritablePhysicalDirectory("/write", root);
-            builder.Services.AddWebDAVServer();
+            builder.Services.AddWebDAVServer().AddFileProvider(files => files.MountWritablePhysicalDirectory("/write", root));
             await using var app = builder.Build();
             app.UsePathBase("/base");
             app.MapWebDav("/dav");

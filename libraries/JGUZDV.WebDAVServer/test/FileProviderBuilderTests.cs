@@ -164,7 +164,7 @@ public class FileProviderBuilderTests
         try
         {
             var services = new ServiceCollection();
-            services.AddFileProviders().MountWritablePhysicalDirectory("/home", root);
+            services.AddWebDAVServer().AddFileProvider(files => files.MountWritablePhysicalDirectory("/home", root));
             using var serviceProvider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
             using var scope = serviceProvider.CreateScope();
             var provider = scope.ServiceProvider.GetRequiredService<WebDAVFileProvider>();
@@ -302,15 +302,17 @@ public class FileProviderBuilderTests
     }
 
     [Fact]
-    public void AddFileProvidersRegistersScopedProviderAndUsesScopeForFactories()
+    public void AddFileProviderRegistersScopedProviderAndUsesScopeForFactories()
     {
         var services = new ServiceCollection();
         using var existingProvider = new TestProvider();
         services.AddSingleton<IFileProvider>(existingProvider);
         var createdMounts = new List<TestProvider>();
-        services.AddFileProviders()
-            .Mount("/home", _ => CreateMount())
-            .Mount("/owned", _ => CreateMount());
+        services.AddWebDAVServer().AddFileProvider(files =>
+        {
+            files.Mount("/home", _ => CreateMount())
+                .Mount("/owned", _ => CreateMount());
+        });
 
         TestProvider CreateMount()
         {
@@ -347,12 +349,86 @@ public class FileProviderBuilderTests
     }
 
     [Fact]
-    public void AddFileProvidersRejectsNullAndDuplicateRegistration()
+    public void WebDAVBuilderAddFileProviderConfigurationFailuresDoNotRegisterProviders()
     {
-        Assert.Throws<ArgumentNullException>(() => FileProviderServiceCollectionExtensions.AddFileProviders(null!));
         var services = new ServiceCollection();
-        services.AddFileProviders();
-        Assert.Throws<InvalidOperationException>(() => services.AddFileProviders());
+        var builder = services.AddWebDAVServer();
+        var failure = new InvalidOperationException("Invalid mount configuration.");
+        Assert.Same(failure, Assert.Throws<InvalidOperationException>(() => builder.AddFileProvider(_ => throw failure)));
+        Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(MountedFileProvider));
+        Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(WebDAVFileProvider));
+        Assert.Same(builder, builder.AddFileProvider(_ => { }));
+    }
+
+    [Fact]
+    public void WebDAVBuilderAddFileProviderConfiguresOnceAndPreservesScopedMountOwnership()
+    {
+        var services = new ServiceCollection();
+        var builder = services.AddWebDAVServer();
+        var configureCalls = 0;
+        var mounts = new List<TestProvider>();
+        var factoryScopes = new List<IServiceProvider>();
+        var result = builder.AddFileProvider(files =>
+        {
+            configureCalls++;
+            files.Mount("/home", scope =>
+            {
+                factoryScopes.Add(scope);
+                var mount = new TestProvider();
+                mounts.Add(mount);
+                return mount;
+            });
+        });
+
+        Assert.Same(builder, result);
+        Assert.Same(builder, result.AddClass2Support());
+        Assert.Equal(1, configureCalls);
+        using var root = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        using var firstScope = root.CreateScope();
+        using var secondScope = root.CreateScope();
+        var first = firstScope.ServiceProvider.GetRequiredService<WebDAVFileProvider>();
+        var second = secondScope.ServiceProvider.GetRequiredService<WebDAVFileProvider>();
+        Assert.Same(first, firstScope.ServiceProvider.GetRequiredService<WebDAVFileProvider>());
+        Assert.NotSame(first, second);
+        Assert.Equal(new[] { "home" }, first.GetDirectoryContents("/").Select(entry => entry.Name));
+        Assert.Empty(mounts);
+        first.Watch("**/*");
+        second.Watch("**/*");
+        Assert.Equal(2, mounts.Count);
+        Assert.Same(firstScope.ServiceProvider, factoryScopes[0]);
+        Assert.Same(secondScope.ServiceProvider, factoryScopes[1]);
+        firstScope.Dispose();
+        Assert.True(mounts[0].Disposed);
+        Assert.False(mounts[1].Disposed);
+        secondScope.Dispose();
+        Assert.True(mounts[1].Disposed);
+        Assert.Equal(1, configureCalls);
+    }
+
+    [Fact]
+    public void WebDAVBuilderAddFileProviderRejectsNullArgumentsBeforeRegistration()
+    {
+        Assert.Throws<ArgumentNullException>(() => WebDAVServiceCollectionExtensions.AddFileProvider(null!, _ => { }));
+        var services = new ServiceCollection();
+        var builder = services.AddWebDAVServer();
+        Assert.Throws<ArgumentNullException>(() => builder.AddFileProvider(null!));
+        Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(MountedFileProvider));
+        Assert.Same(builder, builder.AddFileProvider(_ => { }));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WebDAVBuilderAddFileProviderRejectsDuplicateRegistration(bool useAnotherBuilder)
+    {
+        var services = new ServiceCollection();
+        var builder = services.AddWebDAVServer().AddFileProvider(_ => { });
+        var duplicate = useAnotherBuilder ? services.AddWebDAVServer() : builder;
+
+        var callbackInvoked = false;
+        Assert.Throws<InvalidOperationException>(() => duplicate.AddFileProvider(_ => callbackInvoked = true));
+        Assert.False(callbackInvoked);
+        Assert.Single(services, descriptor => descriptor.ServiceType == typeof(MountedFileProvider));
     }
 
     [Fact]

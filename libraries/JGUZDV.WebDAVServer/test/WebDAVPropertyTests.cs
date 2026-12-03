@@ -32,8 +32,7 @@ public class WebDAVPropertyTests
             var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
             builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
             builder.Logging.ClearProviders();
-            builder.Services.AddFileProviders().MountPhysicalDirectory("/files", root);
-            builder.Services.AddWebDAVServer();
+            builder.Services.AddWebDAVServer().AddFileProvider(files => files.MountPhysicalDirectory("/files", root));
             await using var app = builder.Build();
             app.MapWebDav("/dav");
             var token = TestContext.Current.CancellationToken;
@@ -101,9 +100,8 @@ public class WebDAVPropertyTests
             var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
             builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
             builder.Logging.ClearProviders();
-            builder.Services.AddFileProviders().MountPhysicalDirectory("/files", root);
             builder.Services.Configure<WebDAVServerOptions>(options => options.EntityTagPrefixBytes = 4);
-            builder.Services.AddWebDAVServer();
+            builder.Services.AddWebDAVServer().AddFileProvider(files => files.MountPhysicalDirectory("/files", root));
             await using var app = builder.Build();
             app.MapWebDav("/dav");
             var token = TestContext.Current.CancellationToken;
@@ -141,10 +139,9 @@ public class WebDAVPropertyTests
         builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
         builder.Services.AddScoped<IEntityTagGenerator, TestEntityTagGenerator>();
-        builder.Services.AddFileProviders().Mount("/virtual", () => new TestProvider());
         builder.Services.AddScoped<IWebDAVLockDiscovery, TestLocks>();
         builder.Services.Configure<WebDAVServerOptions>(options => options.SupportedLocks.Add(WebDAVLockScope.Exclusive));
-        builder.Services.AddWebDAVServer();
+        builder.Services.AddWebDAVServer().AddFileProvider(files => files.Mount("/virtual", () => new TestProvider()));
         await using var app = builder.Build();
         app.MapWebDav("/dav");
         var token = TestContext.Current.CancellationToken;
@@ -180,9 +177,11 @@ public class WebDAVPropertyTests
         builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
         builder.Services.AddScoped<IEntityTagGenerator, TestEntityTagGenerator>();
-        builder.Services.AddFileProviders().Mount("/virtual", () => new TestProvider());
         builder.Services.AddScoped<IAllPropNameProvider, NameOnlyPolicy>();
-        builder.Services.AddWebDAVServer().AddClass2Support();
+        builder.Services.AddDistributedMemoryCache();
+        builder.Services.AddWebDAVServer()
+            .AddFileProvider(files => files.Mount("/virtual", () => new TestProvider()))
+            .AddClass2Support();
         await using var app = builder.Build();
         app.MapWebDav("/dav");
         var token = TestContext.Current.CancellationToken;
@@ -195,8 +194,9 @@ public class WebDAVPropertyTests
         var explicitRequest = await FindAsync(client, "/dav/virtual/item", "<propfind xmlns=\"DAV:\"><prop><getetag/><lockdiscovery/></prop></propfind>", null, token);
         var stats = explicitRequest.Descendants(dav + "propstat").ToArray();
         Assert.Equal("\"virtual-v1\"", stats[0].Descendants(dav + "getetag").Single().Value);
-        Assert.Equal("HTTP/1.1 404 Not Found", stats[1].Element(dav + "status")!.Value);
-        Assert.Single(stats[1].Descendants(dav + "lockdiscovery"));
+        Assert.Single(stats);
+        Assert.Equal("HTTP/1.1 200 OK", stats[0].Element(dav + "status")!.Value);
+        Assert.Empty(stats[0].Descendants(dav + "lockdiscovery").Single().Elements());
         var names = await FindAsync(client, "/dav/virtual/item", "<propfind xmlns=\"DAV:\"><propname/></propfind>", null, token);
         Assert.Single(names.Descendants(dav + "getetag"));
     }
@@ -240,6 +240,9 @@ public class WebDAVPropertyTests
         public DateTimeOffset LastModified => DateTimeOffset.UnixEpoch;
         public bool IsDirectory => false;
         public DateTimeOffset? CreationDate => DateTimeOffset.UnixEpoch;
+        public DateTimeOffset? LastAccessTime => null;
+        public DateTimeOffset? LastWriteTime => null;
+        public FileAttributes? Attributes => null;
         public Stream CreateReadStream() => new MemoryStream(Encoding.UTF8.GetBytes("test"));
     }
 
@@ -255,16 +258,17 @@ public class WebDAVPropertyTests
 
     private sealed class TestLocks : IWebDAVLockDiscovery
     {
-        public IReadOnlyList<ActiveLock>? GetActiveLocks(string path)
+        public Task<IReadOnlyList<ActiveLock>?> GetActiveLocksAsync(string path, CancellationToken cancellationToken = default)
         {
             Assert.Equal("virtual/item", path);
-            return [new ActiveLock
+            IReadOnlyList<ActiveLock> locks = [new ActiveLock
             {
                 LockScope = new LockScope { Item = new object(), ItemElementName = LockScopeChoice.Exclusive },
                 LockType = new LockType { Item = new object() },
                 Depth = ActiveLockDepth.Item0,
                 LockRoot = new LockRoot { Href = "/dav/virtual/item" }
             }];
+            return Task.FromResult<IReadOnlyList<ActiveLock>?>(locks);
         }
     }
 }

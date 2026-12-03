@@ -134,7 +134,8 @@ public sealed class PropFindHandler(WebDAVFileProvider provider, IAllPropNamePro
         }
         var lockDiscovery = services.GetService<IWebDAVLockDiscovery>();
         var locks = Needs("lockdiscovery")
-            ? lockDiscovery?.GetActiveLocks(subpath) ?? (lockDiscovery is null && !options.Value.SupportsClass2 && options.Value.SupportedLocks.Count == 0 ? Array.Empty<ActiveLock>() : null)
+            ? (lockDiscovery is null ? null : await lockDiscovery.GetActiveLocksAsync(subpath, cancellationToken))
+                ?? (lockDiscovery is null && !options.Value.SupportsClass2 && options.Value.SupportedLocks.Count == 0 ? Array.Empty<ActiveLock>() : null)
             : null;
         if (locks is not null)
         {
