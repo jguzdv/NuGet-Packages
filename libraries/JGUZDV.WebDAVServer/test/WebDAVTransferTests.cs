@@ -13,18 +13,25 @@ namespace JGUZDV.WebDAVServer.Tests;
 public class WebDAVTransferTests
 {
     [Fact]
-    public async Task CopiesMovesAndDeletesWithMergeOverwrite()
+    public async Task CopiesMovesAndDeletesWithOverwrite()
     {
         var root = Path.Combine(Path.GetTempPath(), "webdav-transfer-" + Guid.NewGuid());
         var writable = Path.Combine(root, "write");
         var nested = Path.Combine(root, "nested");
         Directory.CreateDirectory(Path.Combine(writable, "source", "child"));
         Directory.CreateDirectory(Path.Combine(writable, "target"));
+        Directory.CreateDirectory(Path.Combine(writable, "file-target"));
+        Directory.CreateDirectory(Path.Combine(writable, "move-source"));
         Directory.CreateDirectory(nested);
         File.WriteAllText(Path.Combine(writable, "source", "same.txt"), "source");
         File.WriteAllText(Path.Combine(writable, "source", "child", "nested.txt"), "nested");
         File.WriteAllText(Path.Combine(writable, "target", "same.txt"), "old");
         File.WriteAllText(Path.Combine(writable, "target", "keep.txt"), "keep");
+        File.WriteAllText(Path.Combine(writable, "single.txt"), "single");
+        File.WriteAllText(Path.Combine(writable, "file-target", "old.txt"), "old");
+        File.WriteAllText(Path.Combine(writable, "copy-over-file"), "old");
+        File.WriteAllText(Path.Combine(writable, "move-source", "inside.txt"), "inside");
+        File.WriteAllText(Path.Combine(writable, "move-target"), "old");
         File.WriteAllText(Path.Combine(nested, "protected.txt"), "protected");
         try
         {
@@ -43,9 +50,18 @@ public class WebDAVTransferTests
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
             Assert.Equal(HttpStatusCode.NoContent, await Send(client, "COPY", "/dav/write/source", "/dav/write/target"));
             Assert.Equal("source", File.ReadAllText(Path.Combine(writable, "target", "same.txt")));
-            Assert.Equal("keep", File.ReadAllText(Path.Combine(writable, "target", "keep.txt")));
+            Assert.False(File.Exists(Path.Combine(writable, "target", "keep.txt")));
             Assert.Equal("nested", File.ReadAllText(Path.Combine(writable, "target", "child", "nested.txt")));
             Assert.True(File.Exists(Path.Combine(writable, "source", "same.txt")));
+            Assert.Equal(HttpStatusCode.NoContent, await Send(client, "COPY", "/dav/write/source", "/dav/write/copy-over-file"));
+            Assert.True(Directory.Exists(Path.Combine(writable, "copy-over-file")));
+            Assert.Equal("nested", File.ReadAllText(Path.Combine(writable, "copy-over-file", "child", "nested.txt")));
+            Assert.Equal(HttpStatusCode.NoContent, await Send(client, "COPY", "/dav/write/single.txt", "/dav/write/file-target"));
+            Assert.True(File.Exists(Path.Combine(writable, "file-target")));
+            Assert.Equal("single", File.ReadAllText(Path.Combine(writable, "file-target")));
+            Assert.Equal(HttpStatusCode.NoContent, await Send(client, "MOVE", "/dav/write/move-source", "/dav/write/move-target"));
+            Assert.False(Directory.Exists(Path.Combine(writable, "move-source")));
+            Assert.Equal("inside", File.ReadAllText(Path.Combine(writable, "move-target", "inside.txt")));
             Assert.Equal(HttpStatusCode.PreconditionFailed, await Send(client, "COPY", "/dav/write/source", "/dav/write/target", overwrite: "F"));
             Assert.Equal(HttpStatusCode.PreconditionFailed, await Send(client, "MOVE", "/dav/write/source", "/dav/write/target", overwrite: "F"));
             Assert.Equal("nested", File.ReadAllText(Path.Combine(writable, "source", "child", "nested.txt")));
@@ -88,13 +104,17 @@ public class WebDAVTransferTests
             Assert.Equal(HttpStatusCode.BadRequest, await Send(client, "MOVE", "/dav/write/target", "/dav/write/x", depth: "0"));
             Assert.Equal(HttpStatusCode.Conflict, await Send(client, "COPY", "/dav/write/target", "/dav/write/missing/new"));
             Assert.Equal(HttpStatusCode.BadRequest, await Send(client, "COPY", "/dav/write/target", "http://other.example/dav/write/new"));
-            Assert.Equal(HttpStatusCode.Conflict, await Send(client, "COPY", "/dav/write/target/same.txt", "/dav/write/empty"));
+            Assert.Equal(HttpStatusCode.NoContent, await Send(client, "COPY", "/dav/write/target/same.txt", "/dav/write/empty"));
+            Assert.Equal("source", File.ReadAllText(Path.Combine(writable, "empty")));
             Assert.Equal(HttpStatusCode.Conflict, await Send(client, "COPY", "/dav/readonly/target/same.txt", "/dav/write/target/same.txt"));
             Assert.Equal("source", File.ReadAllText(Path.Combine(writable, "target", "same.txt")));
+            File.Delete(Path.Combine(writable, "empty"));
+            Directory.CreateDirectory(Path.Combine(writable, "empty"));
+            File.WriteAllText(Path.Combine(writable, "empty", "obsolete.txt"), "obsolete");
             Assert.Equal(HttpStatusCode.NoContent, await Send(client, "MOVE", "/dav/write/target", "/dav/write/empty"));
             Assert.False(Directory.Exists(Path.Combine(writable, "target")));
             Assert.Equal("source", File.ReadAllText(Path.Combine(writable, "empty", "same.txt")));
-            Assert.Equal("keep", File.ReadAllText(Path.Combine(writable, "empty", "keep.txt")));
+            Assert.False(File.Exists(Path.Combine(writable, "empty", "obsolete.txt")));
             using (var request = new HttpRequestMessage(HttpMethod.Delete, "/dav/write/empty/same.txt"))
             {
                 request.Headers.TryAddWithoutValidation("If-Match", "*");

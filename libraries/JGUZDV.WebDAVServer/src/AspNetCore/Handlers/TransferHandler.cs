@@ -92,6 +92,7 @@ internal static class TransferHandler
         {
             return Results.Conflict();
         }
+        if (exists && lockStore is not null) await lockStore.RemoveRootedLocksAsync(target, token);
         if (transferType == TransferType.Move && lockStore is not null) await lockStore.RemoveRootedLocksAsync(source, token);
         return Results.StatusCode(exists ? StatusCodes.Status204NoContent : StatusCodes.Status201Created);
     }

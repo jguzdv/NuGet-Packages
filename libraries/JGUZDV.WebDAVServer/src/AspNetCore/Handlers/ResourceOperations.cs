@@ -58,9 +58,16 @@ internal static class ResourceOperations
             }
         }
         var destinationDirectory = IsCollection(provider, destination);
-        if ((destinationInfo.Exists || destinationDirectory) && (!overwrite || sourceDirectory != destinationDirectory))
+        if (destinationInfo.Exists || destinationDirectory)
         {
-            throw new ResourceConflictException();
+            if (!overwrite)
+            {
+                throw new ResourceConflictException();
+            }
+
+            DeleteTree(provider, destination, token);
+            destinationInfo = provider.GetFileInfo(destination);
+            destinationDirectory = IsCollection(provider, destination);
         }
 
         if (!sourceDirectory)
