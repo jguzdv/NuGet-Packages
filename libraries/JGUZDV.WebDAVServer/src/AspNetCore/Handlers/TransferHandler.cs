@@ -33,11 +33,19 @@ public sealed class TransferHandler(WebDAVFileProvider provider, WebDAVLockValid
         {
             validation = await locks.ValidateAsync(path, headers, token, recursive: transferType == TransferType.Move,
                 destination: destination, protectSource: transferType == TransferType.Move);
-            if (validation is not null) return validation;
+            if (validation is not null)
+            {
+                return validation;
+            }
         }
 
         var source = path.Value;
         var target = destination.Value;
+        if (PropertySidecar.IsReserved(target))
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
         if (source.Length == 0 || target.Length == 0 || source == target ||
             target.StartsWith(source + "/", StringComparison.Ordinal) || source.StartsWith(target + "/", StringComparison.Ordinal))
         {
@@ -94,8 +102,16 @@ public sealed class TransferHandler(WebDAVFileProvider provider, WebDAVLockValid
         {
             return Results.Conflict();
         }
-        if (exists && lockStore is not null && targetIdentity is not null) await lockStore.RemoveRootedLocksAsync(targetIdentity, token);
-        if (transferType == TransferType.Move && lockStore is not null && sourceIdentity is not null) await lockStore.RemoveRootedLocksAsync(sourceIdentity, token);
+        if (exists && lockStore is not null && targetIdentity is not null)
+        {
+            await lockStore.RemoveRootedLocksAsync(targetIdentity, token);
+        }
+
+        if (transferType == TransferType.Move && lockStore is not null && sourceIdentity is not null)
+        {
+            await lockStore.RemoveRootedLocksAsync(sourceIdentity, token);
+        }
+
         return Results.StatusCode(exists ? StatusCodes.Status204NoContent : StatusCodes.Status201Created);
     }
 }

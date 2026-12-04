@@ -39,7 +39,10 @@ public sealed class DeleteHandler(WebDAVFileProvider provider, WebDAVLockValidat
         if (locks is not null)
         {
             validation = await locks.ValidateAsync(path, headers, cancellationToken, recursive: true);
-            if (validation is not null) return validation;
+            if (validation is not null)
+            {
+                return validation;
+            }
         }
         var identity = lockStore is null ? null : provider.GetLockIdentity(path.Value);
         try
@@ -62,7 +65,11 @@ public sealed class DeleteHandler(WebDAVFileProvider provider, WebDAVLockValidat
         {
             return Results.NotFound();
         }
-        if (lockStore is not null && identity is not null) await lockStore.RemoveRootedLocksAsync(identity, cancellationToken);
+        if (lockStore is not null && identity is not null)
+        {
+            await lockStore.RemoveRootedLocksAsync(identity, cancellationToken);
+        }
+
         return Results.NoContent();
     }
 }

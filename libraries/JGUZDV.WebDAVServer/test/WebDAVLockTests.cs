@@ -32,6 +32,12 @@ public class WebDAVLockTests
         Assert.Equal("0", active.Element(Dav + "depth")!.Value);
         Assert.Equal("someone", active.Element(Dav + "owner")!.Value);
 
+        const string patch = "<propertyupdate xmlns='DAV:' xmlns:t='urn:test'><set><prop><t:note>locked</t:note></prop></set></propertyupdate>";
+        await ExpectAsync(host.Second, "PROPPATCH", "/dav/files/file.txt", HttpStatusCode.Locked, patch);
+        Assert.False(File.Exists(Path.Combine(host.Root, "file.txt.webdavprops")));
+        await ExpectAsync(host.Second, "PROPPATCH", "/dav/files/file.txt", HttpStatusCode.MultiStatus, patch, $"(<{token}>)");
+        Assert.True(File.Exists(Path.Combine(host.Root, "file.txt.webdavprops")));
+
         await ExpectAsync(host.Second, "PUT", "/dav/files/file.txt", HttpStatusCode.Locked, "blocked");
         Assert.Equal("original", File.ReadAllText(Path.Combine(host.Root, "file.txt")));
         await ExpectAsync(host.Second, "PUT", "/dav/files/file.txt", HttpStatusCode.PreconditionFailed, "blocked", "(<opaquelocktoken:wrong>)");

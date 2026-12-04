@@ -52,7 +52,11 @@ public sealed class LockHandler(DistributedCacheWebDAVLockStore store, WebDAVLoc
             var lifetime = options.Value.LockTimeout;
             foreach (var preference in headers.Timeout?.Values ?? [])
             {
-                if (preference.IsInfinite) break;
+                if (preference.IsInfinite)
+                {
+                    break;
+                }
+
                 if (preference.Duration is { } duration && duration > TimeSpan.Zero)
                 {
                     lifetime = duration < lifetime ? duration : lifetime;
@@ -97,7 +101,11 @@ public sealed class LockHandler(DistributedCacheWebDAVLockStore store, WebDAVLoc
                     return Results.Conflict();
                 }
                 var validation = await validator.ValidateAsync(path, headers, cancellationToken);
-                if (validation is not null) return validation;
+                if (validation is not null)
+                {
+                    return validation;
+                }
+
                 try
                 {
                     await using var stream = provider.CreateWriteStream(path.Value, FileMode.CreateNew);
@@ -132,7 +140,11 @@ public sealed class LockHandler(DistributedCacheWebDAVLockStore store, WebDAVLoc
     {
         public Task ExecuteAsync(HttpContext context)
         {
-            if (token is not null) context.Response.Headers["Lock-Token"] = "<" + token + ">";
+            if (token is not null)
+            {
+                context.Response.Headers["Lock-Token"] = "<" + token + ">";
+            }
+
             return inner.ExecuteAsync(context);
         }
     }

@@ -46,7 +46,10 @@ public sealed class PutHandler(WebDAVFileProvider provider, WebDAVLockValidator?
         if (locks is not null)
         {
             var validation = await locks.ValidateAsync(path, headers, cancellationToken);
-            if (validation is not null) return validation;
+            if (validation is not null)
+            {
+                return validation;
+            }
         }
         else if (headers.If is not null)
         {
@@ -115,6 +118,10 @@ public sealed class PutHandler(WebDAVFileProvider provider, WebDAVLockValidator?
         await using (stream)
         {
             await body.CopyToAsync(stream, cancellationToken);
+        }
+        if (!targetExists)
+        {
+            PropertySidecar.Delete(provider, subpath, false);
         }
 
         return Results.StatusCode(targetExists ? StatusCodes.Status204NoContent : StatusCodes.Status201Created);

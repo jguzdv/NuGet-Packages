@@ -88,8 +88,14 @@ public sealed class GetHandler(WebDAVFileProvider provider, IEntityTagGenerator 
 
             void Set(string name, StringValues value)
             {
-                if (value.Count == 0) snapshot.Remove(name);
-                else snapshot[name] = value;
+                if (value.Count == 0)
+                {
+                    snapshot.Remove(name);
+                }
+                else
+                {
+                    snapshot[name] = value;
+                }
             }
         }
     }

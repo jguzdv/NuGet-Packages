@@ -67,8 +67,15 @@ public static class WebDAVServiceCollectionExtensions
         builder.Services.AddOptions<WebDAVServerOptions>().Configure(settings =>
         {
             settings.SupportsClass2 = true;
-            if (!settings.SupportedLocks.Contains(WebDAVLockScope.Exclusive)) settings.SupportedLocks.Add(WebDAVLockScope.Exclusive);
-            if (!settings.SupportedLocks.Contains(WebDAVLockScope.Shared)) settings.SupportedLocks.Add(WebDAVLockScope.Shared);
+            if (!settings.SupportedLocks.Contains(WebDAVLockScope.Exclusive))
+            {
+                settings.SupportedLocks.Add(WebDAVLockScope.Exclusive);
+            }
+
+            if (!settings.SupportedLocks.Contains(WebDAVLockScope.Shared))
+            {
+                settings.SupportedLocks.Add(WebDAVLockScope.Shared);
+            }
         })
             .Validate(settings => !string.IsNullOrWhiteSpace(settings.LockCacheKey), "A WebDAV lock cache key is required.")
             .Validate(settings => settings.LockTimeout >= TimeSpan.FromSeconds(1) && settings.LockTimeout <= TimeSpan.FromDays(365),

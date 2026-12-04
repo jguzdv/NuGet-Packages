@@ -37,7 +37,10 @@ public sealed class MkColHandler(WebDAVFileProvider provider, WebDAVLockValidato
         if (locks is not null)
         {
             var validation = await locks.ValidateAsync(path, headers, cancellationToken);
-            if (validation is not null) return validation;
+            if (validation is not null)
+            {
+                return validation;
+            }
         }
         else if (headers.If is not null)
         {

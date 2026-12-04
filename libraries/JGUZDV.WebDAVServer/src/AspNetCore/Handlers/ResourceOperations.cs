@@ -75,6 +75,7 @@ internal static class ResourceOperations
             await using var input = sourceInfo.CreateReadStream();
             await using var output = provider.CreateWriteStream(destination, destinationInfo.Exists ? FileMode.Truncate : FileMode.CreateNew);
             await input.CopyToAsync(output, token);
+            await PropertySidecar.CopyAsync(provider, source, false, destination, false, token);
 
             return;
         }
@@ -92,6 +93,7 @@ internal static class ResourceOperations
                 throw new ResourceConflictException();
             }
         }
+        await PropertySidecar.CopyAsync(provider, source, true, destination, true, token);
         if (!recursive)
         {
             return;
@@ -105,6 +107,11 @@ internal static class ResourceOperations
 
         foreach (var child in children)
         {
+            if (PropertySidecar.IsReserved(child.Name))
+            {
+                continue;
+            }
+
             await CopyAsync(provider, source + "/" + child.Name, destination + "/" + child.Name, true, overwrite, token);
         }
     }
@@ -112,7 +119,8 @@ internal static class ResourceOperations
     internal static void DeleteTree(WebDAVFileProvider provider, string path, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (IsCollection(provider, path))
+        var directory = IsCollection(provider, path);
+        if (directory)
         {
             var children = provider.GetDirectoryContents(path);
             if (!children.Exists)
@@ -122,9 +130,22 @@ internal static class ResourceOperations
 
             foreach (var child in children)
             {
+                if (PropertySidecar.IsReserved(child.Name))
+                {
+                    continue;
+                }
+
                 DeleteTree(provider, path + "/" + child.Name, token);
             }
+            foreach (var child in provider.GetDirectoryContents(path))
+            {
+                if (PropertySidecar.IsReserved(child.Name))
+                {
+                    DeleteTree(provider, path + "/" + child.Name, token);
+                }
+            }
         }
+        PropertySidecar.Delete(provider, path, directory);
         provider.Delete(path);
     }
 

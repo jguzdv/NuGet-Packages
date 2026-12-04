@@ -41,7 +41,11 @@ public sealed class WebDAVLockValidator(DistributedCacheWebDAVLockStore store, W
             {
                 var childIdentity = provider.GetLockIdentity(resource.Value);
                 var separator = childIdentity?.LastIndexOf('/') ?? -1;
-                if (separator < 0) return false;
+                if (separator < 0)
+                {
+                    return false;
+                }
+
                 identity = childIdentity![..separator];
             }
             affected.Add((identity, false));
@@ -49,7 +53,11 @@ public sealed class WebDAVLockValidator(DistributedCacheWebDAVLockStore store, W
         }
         if (protectSource)
         {
-            if (!Add(path, recursive)) return Results.StatusCode(StatusCodes.Status501NotImplemented);
+            if (!Add(path, recursive))
+            {
+                return Results.StatusCode(StatusCodes.Status501NotImplemented);
+            }
+
             if ((recursive || !provider.GetFileInfo(path.Value).Exists) && path.Parent is { } parent && !AddParent(path, parent))
             {
                 return Results.StatusCode(StatusCodes.Status501NotImplemented);
@@ -57,7 +65,11 @@ public sealed class WebDAVLockValidator(DistributedCacheWebDAVLockStore store, W
         }
         if (destination is { } target)
         {
-            if (!Add(target, true)) return Results.StatusCode(StatusCodes.Status501NotImplemented);
+            if (!Add(target, true))
+            {
+                return Results.StatusCode(StatusCodes.Status501NotImplemented);
+            }
+
             if (target.Parent is { } parent && !AddParent(target, parent))
             {
                 return Results.StatusCode(StatusCodes.Status501NotImplemented);

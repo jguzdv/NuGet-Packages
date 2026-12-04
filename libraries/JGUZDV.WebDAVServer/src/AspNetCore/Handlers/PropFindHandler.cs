@@ -58,6 +58,11 @@ public sealed class PropFindHandler(WebDAVFileProvider provider, IAllPropNamePro
             foreach (var child in contents)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (PropertySidecar.IsReserved(child.Name))
+                {
+                    continue;
+                }
+
                 var childPath = subpath.Length == 0 ? child.Name : subpath + "/" + child.Name;
                 responses.Add(await CreateResponseAsync(child, childPath, href.TrimEnd('/') + "/" + Uri.EscapeDataString(child.Name), selection, names, cancellationToken));
             }
@@ -144,9 +149,24 @@ public sealed class PropFindHandler(WebDAVFileProvider provider, IAllPropNamePro
         var lastAccessTime = Needs("Win32LastAccessTime", Microsoft) ? properties?.LastAccessTime : null;
         var lastWriteTime = Needs("Win32LastModifiedTime", Microsoft) ? properties?.LastWriteTime : null;
         var attributes = Needs("Win32FileAttributes", Microsoft) ? properties?.Attributes : null;
-        if (lastAccessTime is not null) available.Add(new XmlQualifiedName("Win32LastAccessTime", Microsoft));
-        if (lastWriteTime is not null) available.Add(new XmlQualifiedName("Win32LastModifiedTime", Microsoft));
-        if (attributes is not null) available.Add(new XmlQualifiedName("Win32FileAttributes", Microsoft));
+        if (lastAccessTime is not null)
+        {
+            available.Add(new XmlQualifiedName("Win32LastAccessTime", Microsoft));
+        }
+
+        if (lastWriteTime is not null)
+        {
+            available.Add(new XmlQualifiedName("Win32LastModifiedTime", Microsoft));
+        }
+
+        if (attributes is not null)
+        {
+            available.Add(new XmlQualifiedName("Win32FileAttributes", Microsoft));
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var dead = PropertySidecar.Read(provider, subpath, info.IsDirectory);
+        available.AddRange(dead.Keys.Where(name => !available.Contains(name)));
 
         var names = selection switch
         {
@@ -166,6 +186,11 @@ public sealed class PropFindHandler(WebDAVFileProvider provider, IAllPropNamePro
             }
             if (selection != PropFindChoice.PropName)
             {
+                if (dead.TryGetValue(name, out var stored))
+                {
+                    found.Add((XmlElement)document.ImportNode(stored, true));
+                    continue;
+                }
                 switch (name.Name)
                 {
                     case "displayname": element.InnerText = info.Name; break;

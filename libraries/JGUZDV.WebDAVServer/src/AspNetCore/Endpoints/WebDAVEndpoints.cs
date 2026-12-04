@@ -1,3 +1,4 @@
+using JGUZDV.WebDAVServer.AspNetCore.Handlers;
 using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
 using JGUZDV.WebDAVServer.Models.WebDAV;
 using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
@@ -14,6 +15,22 @@ public static class WebDAVEndpoints
         {
             var endpoints = builder.MapGroup(prefix)
                 .ExcludeFromDescription();
+            endpoints.AddEndpointFilter(async (context, next) =>
+            {
+                var path = context.Arguments.OfType<WebDAVPath>().FirstOrDefault();
+                if (PropertySidecar.IsReserved(path.Value))
+                {
+                    return Results.NotFound();
+                }
+
+                var destination = context.Arguments.OfType<CopyMoveHeaders>().FirstOrDefault()?.DestinationPath;
+                if (destination is { } target && PropertySidecar.IsReserved(target.Value))
+                {
+                    return Results.StatusCode(StatusCodes.Status403Forbidden);
+                }
+
+                return await next(context);
+            });
 
             MapClass1(endpoints);
             MapClass2(endpoints);
