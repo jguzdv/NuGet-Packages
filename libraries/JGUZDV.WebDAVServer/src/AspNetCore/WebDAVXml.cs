@@ -26,14 +26,16 @@ public static class WebDAVXml
             return null;
         }
 
-        if (!MediaTypeHeaderValue.TryParse(request.ContentType, out var contentType) ||
-            !IsXmlMediaType(contentType.MediaType.Value))
+        MediaTypeHeaderValue? contentType = null;
+        if (request.Headers.ContainsKey(HeaderNames.ContentType) &&
+            (!MediaTypeHeaderValue.TryParse(request.ContentType, out contentType) ||
+             !IsXmlMediaType(contentType.MediaType.Value)))
         {
             throw new BadHttpRequestException("WebDAV request body requires an XML media type.", StatusCodes.Status415UnsupportedMediaType);
         }
 
         Encoding? encoding = null;
-        if (contentType.Charset.HasValue)
+        if (contentType is not null && contentType.Charset.HasValue)
         {
             try
             {

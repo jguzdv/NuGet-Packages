@@ -75,6 +75,7 @@ public class WebDAVXmlTests
     [InlineData("<propfind xmlns=\"DAV:\"/><extra/>", "application/xml", HttpStatusCode.BadRequest)]
     [InlineData("<!DOCTYPE propfind [<!ENTITY x 'test'>]><propfind xmlns=\"DAV:\">&x;</propfind>", "application/xml", HttpStatusCode.BadRequest)]
     [InlineData("<propfind xmlns=\"DAV:\"/>", "application/json", HttpStatusCode.UnsupportedMediaType)]
+    [InlineData("<foo>", "application/json", HttpStatusCode.UnsupportedMediaType)]
     public async Task InvalidBodiesDoNotReachHandler(string xml, string mediaType, HttpStatusCode expected)
     {
         var handler = new RecordingXmlHandler();
@@ -102,6 +103,22 @@ public class WebDAVXmlTests
 
         Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
         Assert.Equal(0, handler.Calls);
+    }
+
+    [Theory]
+    [InlineData("PROPFIND", "<propfind xmlns='DAV:'><propname/></propfind>", HttpStatusCode.MultiStatus)]
+    [InlineData("PROPPATCH", "<propertyupdate xmlns='DAV:'><set><prop><note xmlns='urn:test'>value</note></prop></set></propertyupdate>", HttpStatusCode.Accepted)]
+    [InlineData("LOCK", "<lockinfo xmlns='DAV:'><lockscope><exclusive/></lockscope><locktype><write/></locktype></lockinfo>", HttpStatusCode.Accepted)]
+    public async Task XmlBodiesWithoutContentTypeBindForAllMethods(string method, string body, HttpStatusCode expected)
+    {
+        var handler = new RecordingXmlHandler();
+        await using var app = await StartAsync(handler);
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+        using var request = new HttpRequestMessage(new HttpMethod(method), "/dav/file");
+        request.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(body));
+        using var result = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal(expected, result.StatusCode);
+        Assert.Equal(1, handler.Calls);
     }
 
     [Fact]
