@@ -11,7 +11,7 @@
     <Version>1.0.0-beta1</Version>
     <Authors>Copilot, Thomas Ottenhus</Authors>
     <Company>Zentrum für Datenverarbeitung - JGU Mainz</Company>
-    <PackageDescription></PackageDescription>
+    <PackageDescription>This is a WebDAV server library for ASP.NET Core. It's mostly generated with the help of Copilot, so handle with care.</PackageDescription>
 
     <AllowedOutputExtensionsInPackageBuildOutputFolder>$(AllowedOutputExtensionsInPackageBuildOutputFolder);.pdb</AllowedOutputExtensionsInPackageBuildOutputFolder>
   </PropertyGroup>
