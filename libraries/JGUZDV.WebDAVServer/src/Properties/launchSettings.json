@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "JGUZDV.WebDAVServer": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:61314;http://localhost:61315"
+    }
+  }
+}

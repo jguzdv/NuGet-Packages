@@ -158,6 +158,13 @@
   <Folder Name="/libraries/JGUZDV.Outbox/test/">
     <Project Path="libraries/JGUZDV.Outbox/test/JGUZDV.Outbox.Tests.csproj" />
   </Folder>
+  <Folder Name="/libraries/JGUZDV.WebDAVServer/" />
+  <Folder Name="/libraries/JGUZDV.WebDAVServer/src/">
+    <Project Path="libraries/JGUZDV.WebDAVServer/src/JGUZDV.WebDAVServer.csproj" />
+  </Folder>
+  <Folder Name="/libraries/JGUZDV.WebDAVServer/test/">
+    <Project Path="libraries/JGUZDV.WebDAVServer/test/JGUZDV.WebDAVServer.Tests.csproj" />
+  </Folder>
   <Folder Name="/libraries/JGUZDV.YARP.SimpleReverseProxy/">
     <Project Path="libraries/JGUZDV.YARP.SimpleReverseProxy/src/JGUZDV.YARP.SimpleReverseProxy.csproj" />
     <Project Path="libraries/JGUZDV.YARP.SimpleReverseProxy/test/JGUZDV.YARP.SimpleReverseProxy.Tests.csproj" />

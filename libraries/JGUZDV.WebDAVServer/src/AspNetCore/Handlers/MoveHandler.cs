@@ -1,0 +1,12 @@
+using JGUZDV.WebDAVServer.AspNetCore.Handlers.Abstraction;
+using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
+
+namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
+
+/// <summary>Moves resources through the configured provider.</summary>
+public sealed class MoveHandler(TransferHandler transferHandler) : IMoveHandler
+{
+    /// <inheritdoc />
+    public Task<IResult> HandleAsync(WebDAVPath path, Stream body, MoveHeaders headers, CancellationToken cancellationToken)
+        => transferHandler.HandleAsync(path, body, headers, TransferType.Move, cancellationToken);
+}
