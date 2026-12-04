@@ -5,6 +5,15 @@
     <OutputType>Library</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+
+    <PackageId>JGUZDV.WebDAVServer</PackageId>
+    <IsPackable>true</IsPackable>
+    <Version>1.0.0-beta1</Version>
+    <Authors>Copilot, Thomas Ottenhus</Authors>
+    <Company>Zentrum für Datenverarbeitung - JGU Mainz</Company>
+    <PackageDescription></PackageDescription>
+
+    <AllowedOutputExtensionsInPackageBuildOutputFolder>$(AllowedOutputExtensionsInPackageBuildOutputFolder);.pdb</AllowedOutputExtensionsInPackageBuildOutputFolder>
   </PropertyGroup>
 
 </Project>
