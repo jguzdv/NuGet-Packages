@@ -253,6 +253,16 @@
         await _initialize.Task;
         await _jsInstance!.InvokeVoidAsync("removeLayer", layerId);
     }
+
+    /// <summary>
+    /// Calls a method on the underlying map instance with the specified arguments.
+    /// </summary>
+    /// <returns></returns>
+    public async Task InvokeGlMapFunction(string methodName, params object[] args)
+    {
+        await _initialize.Task;
+        await _jsInstance!.InvokeVoidAsync("invokeMethodAsync", methodName, args);
+    }
 }
 
 @if (IsServerRendered)

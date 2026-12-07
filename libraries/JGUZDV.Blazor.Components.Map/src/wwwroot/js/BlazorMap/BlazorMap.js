@@ -23161,6 +23161,11 @@ var BlazorMap = class {
     let map = this.getMap();
     map.fitBounds(bounds);
   };
+  invokeMethodAsync = async (methodName, ...args) => {
+    await this._isInitialized;
+    let map = this.getMap();
+    map[methodName](...args);
+  };
   Dispose = async () => {
     let map = this.getMap();
     this.completeInitialization();

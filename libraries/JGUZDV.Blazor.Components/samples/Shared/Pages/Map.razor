@@ -102,7 +102,7 @@
 
     public async Task SetGeoJsonForApp()
     {
-        
+
         //await _MapApp!.SetSourceData("ArisSource", features!);
 
         var layer = new Dictionary<string, object>
@@ -130,6 +130,7 @@
     {
         Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(args));
 
+        _MapApp.InvokeGlMapFunction("removeLayer", "TestTestBuildingPointLayer");
     }
 
 }
