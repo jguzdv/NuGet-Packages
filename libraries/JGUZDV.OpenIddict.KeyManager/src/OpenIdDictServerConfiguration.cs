@@ -41,10 +41,7 @@ public class OpenIdDictServerConfiguration : IConfigureOptions<OpenIddictServerO
         void AddEncryptionKey(SecurityKey key)
         {
 
-            if (key is null)
-            {
-                throw new ArgumentNullException(nameof(key));
-            }
+            ArgumentNullException.ThrowIfNull(key);
 
             // If the encryption key is an asymmetric security key, ensure it has a private key.
             if (key is AsymmetricSecurityKey asymmetricSecurityKey &&
@@ -76,10 +73,7 @@ public class OpenIdDictServerConfiguration : IConfigureOptions<OpenIddictServerO
 
         void AddSignatureKey(SecurityKey key)
         {
-            if (key is null)
-            {
-                throw new ArgumentNullException(nameof(key));
-            }
+            ArgumentNullException.ThrowIfNull(key);
 
             // If the signing key is an asymmetric security key, ensure it has a private key.
             if (key is AsymmetricSecurityKey asymmetricSecurityKey &&
