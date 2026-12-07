@@ -192,9 +192,10 @@ public class WebDAVPathTests
                     "COPY" or "MOVE" => HttpStatusCode.BadRequest,
                     "DELETE" => path == "" ? HttpStatusCode.Forbidden : HttpStatusCode.NotFound,
                     "PROPFIND" => HttpStatusCode.Forbidden,
-                    _ => HttpStatusCode.NotImplemented
+                    "PROPPATCH" => path == "" ? HttpStatusCode.NotImplemented : HttpStatusCode.NotFound,
+                    _ => throw new InvalidOperationException($"Unexpected method: {method}")
                 };
-                Assert.Equal(expected, response.StatusCode);
+                Assert.True(expected == response.StatusCode, $"{method} {path}: expected {expected}, got {response.StatusCode}");
             }
         }
     }

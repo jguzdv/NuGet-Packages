@@ -40,7 +40,12 @@ public sealed class WritablePhysicalFileProvider : PhysicalFileProvider, IWritab
     /// <inheritdoc />
     public void Delete(string subpath)
     {
-        if (string.IsNullOrEmpty(subpath) || subpath.Trim('/').Length == 0)
+        if (!VirtualPath.TryNormalize(subpath, out var path))
+        {
+            throw new ArgumentException("The path is invalid.", nameof(subpath));
+        }
+
+        if (path.Length == 0)
         {
             throw new NotSupportedException("The provider root cannot be deleted.");
         }
@@ -69,7 +74,7 @@ public sealed class WritablePhysicalFileProvider : PhysicalFileProvider, IWritab
     public DirectoryCreationResult CreateDirectory(string subpath)
     {
         var target = GetFileInfo(subpath);
-        if (target.Exists || target.IsDirectory)
+        if (target.Exists || target.IsDirectory || GetDirectoryContents(subpath).Exists)
         {
             return DirectoryCreationResult.AlreadyExists;
         }

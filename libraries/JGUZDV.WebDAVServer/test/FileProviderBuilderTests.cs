@@ -114,6 +114,8 @@ public class FileProviderBuilderTests
             using var physical = new WritablePhysicalFileProvider(root);
             Assert.Throws<NotSupportedException>(() => physical.Delete("/"));
             Assert.Throws<ArgumentException>(() => physical.Delete("folder/../folder/file"));
+            Assert.Throws<ArgumentException>(() => physical.Delete("folder/./file"));
+            Assert.Throws<ArgumentException>(() => physical.Delete("folder//file"));
             Assert.True(File.Exists(Path.Combine(root, "folder", "file")));
             provider.Delete("home/folder/file");
             Assert.False(File.Exists(Path.Combine(root, "folder", "file")));
@@ -143,6 +145,10 @@ public class FileProviderBuilderTests
             Assert.True(provider.GetFileInfo("home/folder").Exists);
             Assert.Equal(DirectoryCreationResult.AlreadyExists, provider.CreateDirectory("home/folder"));
             Assert.Equal(DirectoryCreationResult.AlreadyExists, provider.CreateDirectory("home"));
+            using var physical = new WritablePhysicalFileProvider(root);
+            Assert.Equal(DirectoryCreationResult.AlreadyExists, physical.CreateDirectory("folder"));
+            File.WriteAllText(Path.Combine(root, "file"), "contents");
+            Assert.Equal(DirectoryCreationResult.AlreadyExists, physical.CreateDirectory("file"));
             Assert.Equal(DirectoryCreationResult.ParentNotFound, provider.CreateDirectory("home/missing/child"));
             Assert.False(Directory.Exists(Path.Combine(root, "missing")));
             Assert.Equal(DirectoryCreationResult.Forbidden, provider.CreateDirectory("readonly/new"));
