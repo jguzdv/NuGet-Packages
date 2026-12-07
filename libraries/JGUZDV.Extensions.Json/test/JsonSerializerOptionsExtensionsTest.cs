@@ -1,17 +1,16 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 
-namespace JGUZDV.Extensions.Json.Tests
+namespace JGUZDV.Extensions.Json.Tests;
+
+public class JsonSerializerOptionsExtensionsTest
 {
-    public class JsonSerializerOptionsExtensionsTest
+    [Fact]
+    public void Registeres_all_Converters()
     {
-        [Fact]
-        public void Registeres_all_Converters()
-        {
-            var sut = new JsonSerializerOptions();
-            sut.SetJGUZDVDefaults();
+        var sut = new JsonSerializerOptions();
+        sut.SetJGUZDVDefaults();
 
-            Assert.Null(sut.PropertyNamingPolicy);
-            Assert.Null(sut.DictionaryKeyPolicy);
-        }
+        Assert.Null(sut.PropertyNamingPolicy);
+        Assert.Null(sut.DictionaryKeyPolicy);
     }
 }

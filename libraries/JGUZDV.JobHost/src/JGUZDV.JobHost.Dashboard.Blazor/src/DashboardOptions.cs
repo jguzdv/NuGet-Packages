@@ -1,13 +1,12 @@
-﻿namespace JGUZDV.JobHost.Dashboard.Blazor
+namespace JGUZDV.JobHost.Dashboard.Blazor;
+
+/// <summary>
+/// Options for the Dashboards.
+/// </summary>
+public class DashboardOptions
 {
     /// <summary>
-    /// Options for the Dashboards.
+    /// Number of seconds for the polling interval for the dashboard. After each intervall the dashboard reloads data.
     /// </summary>
-    public class DashboardOptions
-    {
-        /// <summary>
-        /// Number of seconds for the polling interval for the dashboard. After each intervall the dashboard reloads data.
-        /// </summary>
-        public int PollingInterval { get; set; } = 15;
-    }
+    public int PollingInterval { get; set; } = 15;
 }

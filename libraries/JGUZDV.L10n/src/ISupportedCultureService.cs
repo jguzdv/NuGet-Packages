@@ -1,14 +1,13 @@
-﻿namespace JGUZDV.L10n
+namespace JGUZDV.L10n;
+
+/// <summary>
+/// Defines methods and processes regarding the supported cultures.
+/// </summary>
+public interface ISupportedCultureService
 {
     /// <summary>
-    /// Defines methods and processes regarding the supported cultures.
+    /// Returns all the supported cultures.
     /// </summary>
-    public interface ISupportedCultureService
-    {
-        /// <summary>
-        /// Returns all the supported cultures.
-        /// </summary>
-        /// <returns>>List of strings including culture shortcuts.</returns>
-        List<string> GetSupportedCultures();
-    }
+    /// <returns>>List of strings including culture shortcuts.</returns>
+    List<string> GetSupportedCultures();
 }

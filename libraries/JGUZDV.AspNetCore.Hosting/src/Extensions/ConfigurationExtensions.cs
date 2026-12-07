@@ -1,18 +1,17 @@
-﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration;
 
-namespace JGUZDV.AspNetCore.Hosting.Extensions
+namespace JGUZDV.AspNetCore.Hosting.Extensions;
+
+internal static class ConfigurationExtensions
 {
-    internal static class ConfigurationExtensions
-    {
-        public static bool HasConfigSection(this IConfiguration configuration, string configSection)
-            => configuration.GetSection(configSection).Exists();
+    public static bool HasConfigSection(this IConfiguration configuration, string configSection)
+        => configuration.GetSection(configSection).Exists();
 
-        public static void ValidateConfigSectionExists(this IConfiguration configuration, string configSection)
+    public static void ValidateConfigSectionExists(this IConfiguration configuration, string configSection)
+    {
+        if (!configuration.HasConfigSection(configSection))
         {
-            if (!configuration.HasConfigSection(configSection))
-            {
-                throw new ConfigurationMissingException(configSection);
-            }
+            throw new ConfigurationMissingException(configSection);
         }
     }
 }

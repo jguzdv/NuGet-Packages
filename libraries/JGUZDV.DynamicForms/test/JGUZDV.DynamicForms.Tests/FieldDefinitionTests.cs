@@ -13,389 +13,388 @@ using Microsoft.Extensions.Localization;
 
 using Moq;
 
-namespace JGUZDV.DynamicForms.Tests
+namespace JGUZDV.DynamicForms.Tests;
+
+public class FieldDefinitionTests
 {
-    public class FieldDefinitionTests
+    [Fact]
+    public void FieldDefinition_ShouldValidateCorrectly()
     {
-        [Fact]
-        public void FieldDefinition_ShouldValidateCorrectly()
+        // Arrange
+        var fieldDefinition = new FieldDefinition
         {
-            // Arrange
-            var fieldDefinition = new FieldDefinition
+            InputDefinition = new InputDefinition
             {
-                InputDefinition = new InputDefinition
-                {
-                    Label = new L10nString { ["en"] = "Test Label" }
-                },
-                Type = StringFieldType.Instance,
-                Description = new L10nString { ["en"] = "Test Description" },
-                IsList = false,
-                SortKey = 1,
-                IsRequired = true
-            };
+                Label = new L10nString { ["en"] = "Test Label" }
+            },
+            Type = StringFieldType.Instance,
+            Description = new L10nString { ["en"] = "Test Description" },
+            IsList = false,
+            SortKey = 1,
+            IsRequired = true
+        };
 
-            var mockSupportedCultureService = new Mock<ISupportedCultureService>();
-            mockSupportedCultureService.Setup(s => s.GetSupportedCultures()).Returns(new List<string> { "en" });
+        var mockSupportedCultureService = new Mock<ISupportedCultureService>();
+        mockSupportedCultureService.Setup(s => s.GetSupportedCultures()).Returns(new List<string> { "en" });
 
-            var mockStringLocalizer = new Mock<IStringLocalizer<Validations>>();
-            mockStringLocalizer.Setup(l => l[It.IsAny<string>(), It.IsAny<object[]>()]).Returns((string key, object[] args) => new LocalizedString(key, key));
+        var mockStringLocalizer = new Mock<IStringLocalizer<Validations>>();
+        mockStringLocalizer.Setup(l => l[It.IsAny<string>(), It.IsAny<object[]>()]).Returns((string key, object[] args) => new LocalizedString(key, key));
 
-            var serviceProvider = new ServiceCollection()
-                .AddSingleton(mockSupportedCultureService.Object)
-                .AddSingleton(mockStringLocalizer.Object)
-                .BuildServiceProvider();
+        var serviceProvider = new ServiceCollection()
+            .AddSingleton(mockSupportedCultureService.Object)
+            .AddSingleton(mockStringLocalizer.Object)
+            .BuildServiceProvider();
 
-            var context = new ValidationContext(fieldDefinition, serviceProvider, null);
+        var context = new ValidationContext(fieldDefinition, serviceProvider, null);
 
-            // Act
-            var results = fieldDefinition.Validate(context).ToList();
+        // Act
+        var results = fieldDefinition.Validate(context).ToList();
 
-            // Assert
-            Assert.Empty(results);
-        }
+        // Assert
+        Assert.Empty(results);
+    }
 
-        [Fact]
-        public void FieldDefinition_ShouldFailValidation()
+    [Fact]
+    public void FieldDefinition_ShouldFailValidation()
+    {
+        // Arrange
+        var fieldDefinition = new FieldDefinition
         {
-            // Arrange
-            var fieldDefinition = new FieldDefinition
+            InputDefinition = new InputDefinition
             {
-                InputDefinition = new InputDefinition
-                {
-                    Label = new L10nString { ["en"] = "" }
-                },
-                Type = null,
-                Description = new L10nString { ["en"] = "" },
-                IsList = false,
-                SortKey = -1,
-                IsRequired = true
-            };
+                Label = new L10nString { ["en"] = "" }
+            },
+            Type = null,
+            Description = new L10nString { ["en"] = "" },
+            IsList = false,
+            SortKey = -1,
+            IsRequired = true
+        };
 
-            var mockSupportedCultureService = new Mock<ISupportedCultureService>();
-            mockSupportedCultureService.Setup(s => s.GetSupportedCultures()).Returns(new List<string> { "en" });
+        var mockSupportedCultureService = new Mock<ISupportedCultureService>();
+        mockSupportedCultureService.Setup(s => s.GetSupportedCultures()).Returns(new List<string> { "en" });
 
-            var mockStringLocalizer = new Mock<IStringLocalizer<Validations>>();
-            mockStringLocalizer.Setup(l => l[It.IsAny<string>(), It.IsAny<object[]>()]).Returns((string key, object[] args) => new LocalizedString(key, key));
+        var mockStringLocalizer = new Mock<IStringLocalizer<Validations>>();
+        mockStringLocalizer.Setup(l => l[It.IsAny<string>(), It.IsAny<object[]>()]).Returns((string key, object[] args) => new LocalizedString(key, key));
 
-            var serviceProvider = new ServiceCollection()
-                .AddSingleton(mockSupportedCultureService.Object)
-                .AddSingleton(mockStringLocalizer.Object)
-                .BuildServiceProvider();
+        var serviceProvider = new ServiceCollection()
+            .AddSingleton(mockSupportedCultureService.Object)
+            .AddSingleton(mockStringLocalizer.Object)
+            .BuildServiceProvider();
 
-            var context = new ValidationContext(fieldDefinition, serviceProvider, null);
+        var context = new ValidationContext(fieldDefinition, serviceProvider, null);
 
-            // Act
-            var results = fieldDefinition.Validate(context).ToList();
+        // Act
+        var results = fieldDefinition.Validate(context).ToList();
 
-            // Assert
-            Assert.NotEmpty(results);
-            Assert.Contains(results, r => r.MemberNames.Contains(nameof(FieldDefinition.Type)));
-            Assert.Contains(results, r => r.MemberNames.Contains(nameof(FieldDefinition.Description)));
-            Assert.Contains(results, r => r.MemberNames.Contains(nameof(FieldDefinition.SortKey)));
-        }
+        // Assert
+        Assert.NotEmpty(results);
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(FieldDefinition.Type)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(FieldDefinition.Description)));
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(FieldDefinition.SortKey)));
+    }
 
-        [Fact]
-        public void FieldDefinition_ShouldSerializeAndDeserializeCorrectly()
+    [Fact]
+    public void FieldDefinition_ShouldSerializeAndDeserializeCorrectly()
+    {
+        // Arrange
+        var fieldDefinition = new FieldDefinition
         {
-            // Arrange
-            var fieldDefinition = new FieldDefinition
+            InputDefinition = new InputDefinition
             {
-                InputDefinition = new InputDefinition
-                {
-                    Label = new L10nString { ["en"] = "Test Label" }
-                },
-                Type = StringFieldType.Instance,
-                Description = new L10nString { ["en"] = "Test Description" },
-                IsList = false,
-                SortKey = 1,
-                IsRequired = true,
-                Constraints = new List<IConstraint>
-                {
-                    new StringLengthConstraint { MaxLength = 5 },
-                    new RegexConstraint { Regex = @"^\d+$" }
-                }
-            };
-
-            var options = new JsonSerializerOptions
+                Label = new L10nString { ["en"] = "Test Label" }
+            },
+            Type = StringFieldType.Instance,
+            Description = new L10nString { ["en"] = "Test Description" },
+            IsList = false,
+            SortKey = 1,
+            IsRequired = true,
+            Constraints = new List<IConstraint>
             {
-                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault
-            };
+                new StringLengthConstraint { MaxLength = 5 },
+                new RegexConstraint { Regex = @"^\d+$" }
+            }
+        };
 
-            // Act
-            var json = JsonSerializer.Serialize(fieldDefinition, options);
-            var deserializedFieldDefinition = JsonSerializer.Deserialize<FieldDefinition>(json, new JsonSerializerOptions
-            {
-                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault
-            });
-
-            // Assert
-            Assert.NotNull(deserializedFieldDefinition);
-            Assert.Equal(fieldDefinition.Type.ToJson(), deserializedFieldDefinition.Type.ToJson());
-            Assert.Equal(fieldDefinition.InputDefinition.Label["en"], deserializedFieldDefinition.InputDefinition.Label["en"]);
-            Assert.Equal(fieldDefinition.Description["en"], deserializedFieldDefinition.Description["en"]);
-            Assert.Equal(fieldDefinition.IsList, deserializedFieldDefinition.IsList);
-            Assert.Equal(fieldDefinition.SortKey, deserializedFieldDefinition.SortKey);
-            Assert.Equal(fieldDefinition.IsRequired, deserializedFieldDefinition.IsRequired);
-            Assert.Equal(fieldDefinition.Constraints.Count, deserializedFieldDefinition.Constraints.Count);
-            Assert.IsType<StringLengthConstraint>(deserializedFieldDefinition.Constraints[0]);
-            Assert.IsType<RegexConstraint>(deserializedFieldDefinition.Constraints[1]);
-        }
-        [Fact]
-        public void FieldDefinition_WithChoiceOptions_ShouldValidateCorrectly()
+        var options = new JsonSerializerOptions
         {
-            // Arrange
-            var fieldDefinition = new FieldDefinition
-            {
-                InputDefinition = new InputDefinition
-                {
-                    Label = new L10nString { ["en"] = "Test Label" }
-                },
-                Type = StringFieldType.Instance,
-                Description = new L10nString { ["en"] = "Test Description" },
-                IsList = false,
-                SortKey = 1,
-                IsRequired = true,
-                ChoiceOptions = new List<ChoiceOption>
-                {
-                    new ChoiceOption { Value = "Option1", Name = new L10nString { ["en"] = "Option 1" } },
-                    new ChoiceOption { Value = "Option2", Name = new L10nString { ["en"] = "Option 2" } }
-                }
-            };
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault
+        };
 
-            var mockSupportedCultureService = new Mock<ISupportedCultureService>();
-            mockSupportedCultureService.Setup(s => s.GetSupportedCultures()).Returns(new List<string> { "en" });
-
-            var mockStringLocalizer = new Mock<IStringLocalizer<Validations>>();
-            mockStringLocalizer.Setup(l => l[It.IsAny<string>(), It.IsAny<object[]>()]).Returns((string key, object[] args) => new LocalizedString(key, key));
-
-            var serviceProvider = new ServiceCollection()
-                .AddSingleton(mockSupportedCultureService.Object)
-                .AddSingleton(mockStringLocalizer.Object)
-                .BuildServiceProvider();
-
-            var context = new ValidationContext(fieldDefinition, serviceProvider, null);
-
-            // Act
-            var results = fieldDefinition.Validate(context).ToList();
-
-            // Assert
-            Assert.Empty(results);
-        }
-
-        [Fact]
-        public void FieldDefinition_WithMultipleConstraints_ShouldValidateCorrectly()
+        // Act
+        var json = JsonSerializer.Serialize(fieldDefinition, options);
+        var deserializedFieldDefinition = JsonSerializer.Deserialize<FieldDefinition>(json, new JsonSerializerOptions
         {
-            // Arrange
-            var fieldDefinition = new FieldDefinition
-            {
-                InputDefinition = new InputDefinition
-                {
-                    Label = new L10nString { ["en"] = "Test Label" }
-                },
-                Type = StringFieldType.Instance,
-                Description = new L10nString { ["en"] = "Test Description" },
-                IsList = false,
-                SortKey = 1,
-                IsRequired = true,
-                Constraints = new List<IConstraint>
-                {
-                    new StringLengthConstraint { MaxLength = 5 },
-                    new RegexConstraint { Regex = @"^\d+$" }
-                }
-            };
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault
+        });
 
-            var mockSupportedCultureService = new Mock<ISupportedCultureService>();
-            mockSupportedCultureService.Setup(s => s.GetSupportedCultures()).Returns(new List<string> { "en" });
-
-            var mockStringLocalizer = new Mock<IStringLocalizer<Validations>>();
-            mockStringLocalizer.Setup(l => l[It.IsAny<string>(), It.IsAny<object[]>()]).Returns((string key, object[] args) => new LocalizedString(key, key));
-
-            var serviceProvider = new ServiceCollection()
-                .AddSingleton(mockSupportedCultureService.Object)
-                .AddSingleton(mockStringLocalizer.Object)
-                .BuildServiceProvider();
-
-            var context = new ValidationContext(fieldDefinition, serviceProvider, null);
-
-            // Act
-            var results = fieldDefinition.Validate(context).ToList();
-
-            // Assert
-            Assert.Empty(results);
-        }
-
-        [Fact]
-        public void FieldDefinition_WithFileSizeConstraint_ShouldValidateCorrectly()
+        // Assert
+        Assert.NotNull(deserializedFieldDefinition);
+        Assert.Equal(fieldDefinition.Type.ToJson(), deserializedFieldDefinition.Type.ToJson());
+        Assert.Equal(fieldDefinition.InputDefinition.Label["en"], deserializedFieldDefinition.InputDefinition.Label["en"]);
+        Assert.Equal(fieldDefinition.Description["en"], deserializedFieldDefinition.Description["en"]);
+        Assert.Equal(fieldDefinition.IsList, deserializedFieldDefinition.IsList);
+        Assert.Equal(fieldDefinition.SortKey, deserializedFieldDefinition.SortKey);
+        Assert.Equal(fieldDefinition.IsRequired, deserializedFieldDefinition.IsRequired);
+        Assert.Equal(fieldDefinition.Constraints.Count, deserializedFieldDefinition.Constraints.Count);
+        Assert.IsType<StringLengthConstraint>(deserializedFieldDefinition.Constraints[0]);
+        Assert.IsType<RegexConstraint>(deserializedFieldDefinition.Constraints[1]);
+    }
+    [Fact]
+    public void FieldDefinition_WithChoiceOptions_ShouldValidateCorrectly()
+    {
+        // Arrange
+        var fieldDefinition = new FieldDefinition
         {
-            // Arrange
-            var fieldDefinition = new FieldDefinition
+            InputDefinition = new InputDefinition
             {
-                InputDefinition = new InputDefinition
-                {
-                    Label = new L10nString { ["en"] = "Test File Label" }
-                },
-                Type = FileFieldType.Instance,
-                Description = new L10nString { ["en"] = "Test File Description" },
-                IsList = false,
-                SortKey = 1,
-                IsRequired = true,
-                Constraints = new List<IConstraint> { new FileSizeConstraint { MaxFileSize = 1024 } }
-            };
+                Label = new L10nString { ["en"] = "Test Label" }
+            },
+            Type = StringFieldType.Instance,
+            Description = new L10nString { ["en"] = "Test Description" },
+            IsList = false,
+            SortKey = 1,
+            IsRequired = true,
+            ChoiceOptions = new List<ChoiceOption>
+            {
+                new ChoiceOption { Value = "Option1", Name = new L10nString { ["en"] = "Option 1" } },
+                new ChoiceOption { Value = "Option2", Name = new L10nString { ["en"] = "Option 2" } }
+            }
+        };
 
-            var mockSupportedCultureService = new Mock<ISupportedCultureService>();
-            mockSupportedCultureService.Setup(s => s.GetSupportedCultures()).Returns(new List<string> { "en" });
+        var mockSupportedCultureService = new Mock<ISupportedCultureService>();
+        mockSupportedCultureService.Setup(s => s.GetSupportedCultures()).Returns(new List<string> { "en" });
 
-            var mockStringLocalizer = new Mock<IStringLocalizer<Validations>>();
-            mockStringLocalizer.Setup(l => l[It.IsAny<string>(), It.IsAny<object[]>()]).Returns((string key, object[] args) => new LocalizedString(key, key));
+        var mockStringLocalizer = new Mock<IStringLocalizer<Validations>>();
+        mockStringLocalizer.Setup(l => l[It.IsAny<string>(), It.IsAny<object[]>()]).Returns((string key, object[] args) => new LocalizedString(key, key));
 
-            var serviceProvider = new ServiceCollection()
-                .AddSingleton(mockSupportedCultureService.Object)
-                .AddSingleton(mockStringLocalizer.Object)
-                .BuildServiceProvider();
+        var serviceProvider = new ServiceCollection()
+            .AddSingleton(mockSupportedCultureService.Object)
+            .AddSingleton(mockStringLocalizer.Object)
+            .BuildServiceProvider();
 
-            var context = new ValidationContext(fieldDefinition, serviceProvider, null);
+        var context = new ValidationContext(fieldDefinition, serviceProvider, null);
 
-            // Act
-            var results = fieldDefinition.Validate(context).ToList();
+        // Act
+        var results = fieldDefinition.Validate(context).ToList();
 
-            // Assert
-            Assert.Empty(results);
-        }
+        // Assert
+        Assert.Empty(results);
+    }
 
-        [Fact]
-        public async Task Field_WithDateOnlyFieldTypeAndNullValue_ShouldSerializeAndDeserializeCorrectly()
+    [Fact]
+    public void FieldDefinition_WithMultipleConstraints_ShouldValidateCorrectly()
+    {
+        // Arrange
+        var fieldDefinition = new FieldDefinition
         {
-            // Arrange
-            var fieldDefinition = new FieldDefinition
+            InputDefinition = new InputDefinition
             {
-                InputDefinition = new InputDefinition
-                {
-                    Label = new L10nString { ["en"] = "Test Date Label" }
-                },
-                Type = DateOnlyFieldType.Instance,
-                Description = new L10nString { ["en"] = "Test Date Description" },
-                IsList = false,
-                SortKey = 1,
-                IsRequired = true
-            };
-
-            var field = new Field(fieldDefinition);
-
-            var options = new JsonSerializerOptions
+                Label = new L10nString { ["en"] = "Test Label" }
+            },
+            Type = StringFieldType.Instance,
+            Description = new L10nString { ["en"] = "Test Description" },
+            IsList = false,
+            SortKey = 1,
+            IsRequired = true,
+            Constraints = new List<IConstraint>
             {
-                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault
-            };
+                new StringLengthConstraint { MaxLength = 5 },
+                new RegexConstraint { Regex = @"^\d+$" }
+            }
+        };
 
+        var mockSupportedCultureService = new Mock<ISupportedCultureService>();
+        mockSupportedCultureService.Setup(s => s.GetSupportedCultures()).Returns(new List<string> { "en" });
 
-            // Act
-            var json = JsonSerializer.Serialize(field, options);
-            var deserializedField = JsonSerializer.Deserialize<Field>(json, options);
+        var mockStringLocalizer = new Mock<IStringLocalizer<Validations>>();
+        mockStringLocalizer.Setup(l => l[It.IsAny<string>(), It.IsAny<object[]>()]).Returns((string key, object[] args) => new LocalizedString(key, key));
 
-            // Assert
-            Assert.NotNull(deserializedField);
-            Assert.Null(deserializedField.Value);
-        }
+        var serviceProvider = new ServiceCollection()
+            .AddSingleton(mockSupportedCultureService.Object)
+            .AddSingleton(mockStringLocalizer.Object)
+            .BuildServiceProvider();
 
-        [Fact]
-        public async Task Field_WithIntFieldTypeAndNullValue_ShouldSerializeAndDeserializeCorrectly()
+        var context = new ValidationContext(fieldDefinition, serviceProvider, null);
+
+        // Act
+        var results = fieldDefinition.Validate(context).ToList();
+
+        // Assert
+        Assert.Empty(results);
+    }
+
+    [Fact]
+    public void FieldDefinition_WithFileSizeConstraint_ShouldValidateCorrectly()
+    {
+        // Arrange
+        var fieldDefinition = new FieldDefinition
         {
-            // Arrange
-            var fieldDefinition = new FieldDefinition
+            InputDefinition = new InputDefinition
             {
-                InputDefinition = new InputDefinition
-                {
-                    Label = new L10nString { ["en"] = "Test Int Label" }
-                },
-                Type = IntFieldType.Instance,
-                Description = new L10nString { ["en"] = "Test Int Description" },
-                IsList = false,
-                SortKey = 1,
-                IsRequired = true
-            };
+                Label = new L10nString { ["en"] = "Test File Label" }
+            },
+            Type = FileFieldType.Instance,
+            Description = new L10nString { ["en"] = "Test File Description" },
+            IsList = false,
+            SortKey = 1,
+            IsRequired = true,
+            Constraints = new List<IConstraint> { new FileSizeConstraint { MaxFileSize = 1024 } }
+        };
 
-            var field = new Field(fieldDefinition);
+        var mockSupportedCultureService = new Mock<ISupportedCultureService>();
+        mockSupportedCultureService.Setup(s => s.GetSupportedCultures()).Returns(new List<string> { "en" });
 
-            var options = new JsonSerializerOptions
-            {
-                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault
-            };
+        var mockStringLocalizer = new Mock<IStringLocalizer<Validations>>();
+        mockStringLocalizer.Setup(l => l[It.IsAny<string>(), It.IsAny<object[]>()]).Returns((string key, object[] args) => new LocalizedString(key, key));
 
+        var serviceProvider = new ServiceCollection()
+            .AddSingleton(mockSupportedCultureService.Object)
+            .AddSingleton(mockStringLocalizer.Object)
+            .BuildServiceProvider();
 
-            // Act
-            var json = JsonSerializer.Serialize(field, options);
-            var deserializedField = JsonSerializer.Deserialize<Field>(json, options);
+        var context = new ValidationContext(fieldDefinition, serviceProvider, null);
 
-            // Assert
-            Assert.NotNull(deserializedField);
-            Assert.Null(deserializedField.Value);
-        }
+        // Act
+        var results = fieldDefinition.Validate(context).ToList();
 
-        [Fact]
-        public async Task Field_WithBoolFieldTypeAndNullValue_ShouldSerializeAndDeserializeCorrectly()
+        // Assert
+        Assert.Empty(results);
+    }
+
+    [Fact]
+    public async Task Field_WithDateOnlyFieldTypeAndNullValue_ShouldSerializeAndDeserializeCorrectly()
+    {
+        // Arrange
+        var fieldDefinition = new FieldDefinition
         {
-            // Arrange
-            var fieldDefinition = new FieldDefinition
+            InputDefinition = new InputDefinition
             {
-                InputDefinition = new InputDefinition
-                {
-                    Label = new L10nString { ["en"] = "Test Bool Label" }
-                },
-                Type = BoolFieldType.Instance,
-                Description = new L10nString { ["en"] = "Test Bool Description" },
-                IsList = false,
-                SortKey = 1,
-                IsRequired = true
-            };
+                Label = new L10nString { ["en"] = "Test Date Label" }
+            },
+            Type = DateOnlyFieldType.Instance,
+            Description = new L10nString { ["en"] = "Test Date Description" },
+            IsList = false,
+            SortKey = 1,
+            IsRequired = true
+        };
 
-            var field = new Field(fieldDefinition);
+        var field = new Field(fieldDefinition);
 
-            var options = new JsonSerializerOptions
-            {
-                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault
-            };
-
-
-            // Act
-            var json = JsonSerializer.Serialize(field, options);
-            var deserializedField = JsonSerializer.Deserialize<Field>(json, options);
-
-            // Assert
-            Assert.NotNull(deserializedField);
-            Assert.Null(deserializedField.Value);
-        }
-
-        [Fact]
-        public async Task Field_WithTimeFieldTypeAndNullValue_ShouldSerializeAndDeserializeCorrectly()
+        var options = new JsonSerializerOptions
         {
-            // Arrange
-            var fieldDefinition = new FieldDefinition
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault
+        };
+
+
+        // Act
+        var json = JsonSerializer.Serialize(field, options);
+        var deserializedField = JsonSerializer.Deserialize<Field>(json, options);
+
+        // Assert
+        Assert.NotNull(deserializedField);
+        Assert.Null(deserializedField.Value);
+    }
+
+    [Fact]
+    public async Task Field_WithIntFieldTypeAndNullValue_ShouldSerializeAndDeserializeCorrectly()
+    {
+        // Arrange
+        var fieldDefinition = new FieldDefinition
+        {
+            InputDefinition = new InputDefinition
             {
-                InputDefinition = new InputDefinition
-                {
-                    Label = new L10nString { ["en"] = "Test Time Label" }
-                },
-                Type = TimeOnlyFieldType.Instance,
-                Description = new L10nString { ["en"] = "Test Time Description" },
-                IsList = false,
-                SortKey = 1,
-                IsRequired = true
-            };
+                Label = new L10nString { ["en"] = "Test Int Label" }
+            },
+            Type = IntFieldType.Instance,
+            Description = new L10nString { ["en"] = "Test Int Description" },
+            IsList = false,
+            SortKey = 1,
+            IsRequired = true
+        };
 
-            var field = new Field(fieldDefinition);
+        var field = new Field(fieldDefinition);
 
-            var options = new JsonSerializerOptions
+        var options = new JsonSerializerOptions
+        {
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault
+        };
+
+
+        // Act
+        var json = JsonSerializer.Serialize(field, options);
+        var deserializedField = JsonSerializer.Deserialize<Field>(json, options);
+
+        // Assert
+        Assert.NotNull(deserializedField);
+        Assert.Null(deserializedField.Value);
+    }
+
+    [Fact]
+    public async Task Field_WithBoolFieldTypeAndNullValue_ShouldSerializeAndDeserializeCorrectly()
+    {
+        // Arrange
+        var fieldDefinition = new FieldDefinition
+        {
+            InputDefinition = new InputDefinition
             {
-                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault
-            };
+                Label = new L10nString { ["en"] = "Test Bool Label" }
+            },
+            Type = BoolFieldType.Instance,
+            Description = new L10nString { ["en"] = "Test Bool Description" },
+            IsList = false,
+            SortKey = 1,
+            IsRequired = true
+        };
+
+        var field = new Field(fieldDefinition);
+
+        var options = new JsonSerializerOptions
+        {
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault
+        };
 
 
-            // Act
-            var json = JsonSerializer.Serialize(field, options);
-            var deserializedField = JsonSerializer.Deserialize<Field>(json, options);
+        // Act
+        var json = JsonSerializer.Serialize(field, options);
+        var deserializedField = JsonSerializer.Deserialize<Field>(json, options);
 
-            // Assert
-            Assert.NotNull(deserializedField);
-            Assert.Null(deserializedField.Value);
-        }
+        // Assert
+        Assert.NotNull(deserializedField);
+        Assert.Null(deserializedField.Value);
+    }
+
+    [Fact]
+    public async Task Field_WithTimeFieldTypeAndNullValue_ShouldSerializeAndDeserializeCorrectly()
+    {
+        // Arrange
+        var fieldDefinition = new FieldDefinition
+        {
+            InputDefinition = new InputDefinition
+            {
+                Label = new L10nString { ["en"] = "Test Time Label" }
+            },
+            Type = TimeOnlyFieldType.Instance,
+            Description = new L10nString { ["en"] = "Test Time Description" },
+            IsList = false,
+            SortKey = 1,
+            IsRequired = true
+        };
+
+        var field = new Field(fieldDefinition);
+
+        var options = new JsonSerializerOptions
+        {
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault
+        };
+
+
+        // Act
+        var json = JsonSerializer.Serialize(field, options);
+        var deserializedField = JsonSerializer.Deserialize<Field>(json, options);
+
+        // Assert
+        Assert.NotNull(deserializedField);
+        Assert.Null(deserializedField.Value);
     }
 }

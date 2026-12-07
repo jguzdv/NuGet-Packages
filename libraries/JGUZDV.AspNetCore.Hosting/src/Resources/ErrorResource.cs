@@ -1,6 +1,5 @@
-﻿namespace JGUZDV.AspNetCore.Hosting.Resources
+namespace JGUZDV.AspNetCore.Hosting.Resources;
+
+public class ErrorResource
 {
-    public class ErrorResource
-    {
-    }
 }

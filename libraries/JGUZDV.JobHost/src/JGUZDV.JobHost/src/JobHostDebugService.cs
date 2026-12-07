@@ -2,92 +2,91 @@ using Microsoft.Extensions.Hosting;
 
 using Quartz;
 
-namespace JGUZDV.JobHost
+namespace JGUZDV.JobHost;
+
+internal class JobHostDebugService : IHostedService
 {
-    internal class JobHostDebugService : IHostedService
+    private readonly IHostApplicationLifetime _applicationLifetime;
+    private readonly ISchedulerFactory _schedulerFactory;
+    private readonly IHostEnvironment _environment;
+
+    public JobHostDebugService(IHostApplicationLifetime applicationLifetime,
+        ISchedulerFactory schedulerFactory, IHostEnvironment environment)
     {
-        private readonly IHostApplicationLifetime _applicationLifetime;
-        private readonly ISchedulerFactory _schedulerFactory;
-        private readonly IHostEnvironment _environment;
+        _applicationLifetime = applicationLifetime;
+        _schedulerFactory = schedulerFactory;
+        _environment = environment;
+    }
 
-        public JobHostDebugService(IHostApplicationLifetime applicationLifetime,
-            ISchedulerFactory schedulerFactory, IHostEnvironment environment)
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        _applicationLifetime.ApplicationStarted.Register(OnStarted);
+        return Task.CompletedTask;
+    }
+
+    private async void OnStarted()
+    {
+        var scheduler = await _schedulerFactory.GetScheduler();
+        await scheduler.PauseJobGroups(GroupMatcher<JobKey>.AnyGroup(), cancellationToken: default);
+
+        scheduler.ListenerManager.AddJobListener(new DevelopmentJobListener("DevelopmentJobListener", JobSelection), GroupMatcher<JobKey>.AnyGroup());
+
+        var keys = (await scheduler.GetJobKeys(GroupMatcher<JobKey>.AnyGroup())).ToList();
+        await JobSelection(scheduler, keys);
+    }
+
+    private async Task JobSelection(IScheduler scheduler, List<JobKey> keys)
+    {
+        Console.WriteLine(
+            """
+
+            ------- JobHost Debugging CLI -------
+            Please select one of the registered Jobs by typing the corresponding number or type X to stop debugging.
+
+            Resgistered Jobs:
+
+            """);
+        for (var i = 0; i < keys.Count; i++)
         {
-            _applicationLifetime = applicationLifetime;
-            _schedulerFactory = schedulerFactory;
-            _environment = environment;
+            Console.WriteLine("{0,3}:\t{1}", i, keys[i].Name);
         }
 
-        public Task StartAsync(CancellationToken cancellationToken)
+        JobKey? job = null;
+        do
         {
-            _applicationLifetime.ApplicationStarted.Register(OnStarted);
-            return Task.CompletedTask;
-        }
+            Console.Write("\nSelect a job to execute: ");
 
-        private async void OnStarted()
-        {
-            var scheduler = await _schedulerFactory.GetScheduler();
-            await scheduler.PauseJobGroups(GroupMatcher<JobKey>.AnyGroup(), cancellationToken: default);
+            var input = Console.ReadLine();
 
-            scheduler.ListenerManager.AddJobListener(new DevelopmentJobListener("DevelopmentJobListener", JobSelection), GroupMatcher<JobKey>.AnyGroup());
-
-            var keys = (await scheduler.GetJobKeys(GroupMatcher<JobKey>.AnyGroup())).ToList();
-            await JobSelection(scheduler, keys);
-        }
-
-        private async Task JobSelection(IScheduler scheduler, List<JobKey> keys)
-        {
-            Console.WriteLine(
-                """
-
-                ------- JobHost Debugging CLI -------
-                Please select one of the registered Jobs by typing the corresponding number or type X to stop debugging.
-
-                Resgistered Jobs:
-
-                """);
-            for (var i = 0; i < keys.Count; i++)
+            if (int.TryParse(input, out int selectedJob) && selectedJob < keys.Count)
             {
-                Console.WriteLine("{0,3}:\t{1}", i, keys[i].Name);
+                job = keys[selectedJob];
+            }
+            else
+            {
+                if (input == null)
+                {
+                    return;
+                }
+
+                if (input.Equals("x", StringComparison.OrdinalIgnoreCase))
+                {
+                    _applicationLifetime.StopApplication();
+                    return;
+                }
+                
+                Console.WriteLine("Invalid input! Please try again or stop debugging by typing X.");
             }
 
-            JobKey? job = null;
-            do
-            {
-                Console.Write("\nSelect a job to execute: ");
+        } while (job == null);
+        Console.WriteLine("\nStarting execution of {0}...", job.Name);
 
-                var input = Console.ReadLine();
+        await scheduler.TriggerJob(job);
+        await scheduler.ResumeJob(job);
+    }
 
-                if (int.TryParse(input, out int selectedJob) && selectedJob < keys.Count)
-                {
-                    job = keys[selectedJob];
-                }
-                else
-                {
-                    if (input == null)
-                    {
-                        return;
-                    }
-
-                    if (input.Equals("x", StringComparison.OrdinalIgnoreCase))
-                    {
-                        _applicationLifetime.StopApplication();
-                        return;
-                    }
-                    
-                    Console.WriteLine("Invalid input! Please try again or stop debugging by typing X.");
-                }
-
-            } while (job == null);
-            Console.WriteLine("\nStarting execution of {0}...", job.Name);
-
-            await scheduler.TriggerJob(job);
-            await scheduler.ResumeJob(job);
-        }
-
-        public Task StopAsync(CancellationToken cancellationToken)
-        {
-            return Task.CompletedTask;
-        }
+    public Task StopAsync(CancellationToken cancellationToken)
+    {
+        return Task.CompletedTask;
     }
 }

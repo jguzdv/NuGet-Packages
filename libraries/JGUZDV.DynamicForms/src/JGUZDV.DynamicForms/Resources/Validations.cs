@@ -1,9 +1,8 @@
-﻿namespace JGUZDV.DynamicForms.Resources
+namespace JGUZDV.DynamicForms.Resources;
+
+/// <summary>
+/// 
+/// </summary>
+public class Validations
 {
-    /// <summary>
-    /// 
-    /// </summary>
-    public class Validations
-    {
-    }
 }

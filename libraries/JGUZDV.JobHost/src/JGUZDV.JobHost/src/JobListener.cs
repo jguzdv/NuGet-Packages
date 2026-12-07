@@ -1,58 +1,57 @@
-﻿using JGUZDV.JobHost.Shared;
+using JGUZDV.JobHost.Shared;
 
 using Microsoft.Extensions.Logging;
 
 using Quartz;
 
-namespace JGUZDV.JobHost
+namespace JGUZDV.JobHost;
+
+internal class JobListener : IJobListener
 {
-    internal class JobListener : IJobListener
+    private readonly IJobExecutionManager _reporter;
+    private readonly ILogger<JobListener> _logger;
+
+    public JobListener(IJobExecutionManager reporter, ILogger<JobListener> logger)
     {
-        private readonly IJobExecutionManager _reporter;
-        private readonly ILogger<JobListener> _logger;
+        _reporter = reporter;
+        _logger = logger;
+    }
 
-        public JobListener(IJobExecutionManager reporter, ILogger<JobListener> logger)
+    public string Name => nameof(JobListener);
+
+    public async ValueTask JobWasExecuted(IJobExecutionContext context, JobExecutionException? jobException, CancellationToken cancellationToken = default)
+    {
+        try
         {
-            _reporter = reporter;
-            _logger = logger;
+            await _reporter.ReportJobExecutionAsync(new()
+            {
+                Failed = jobException != null,
+                FailMessage = GetFailMessage(jobException),
+                FireTimeUtc = context.FireTimeUtc,
+                Host = (string)context.JobDetail.JobDataMap[Constants.JobHostName],
+                Name = context.JobInstance.GetType().Name,
+                NextFireTimeUtc = context.NextFireTimeUtc,
+                RunTime = context.JobRunTime
+            });
+        }
+        catch (Exception e)
+        {
+            _logger.LogError(e, "Error reporting job execution");
+        }
+    }
+
+    private string? GetFailMessage(Exception? exception)
+    {
+        if (exception == null)
+        {
+            return null;
         }
 
-        public string Name => nameof(JobListener);
-
-        public async ValueTask JobWasExecuted(IJobExecutionContext context, JobExecutionException? jobException, CancellationToken cancellationToken = default)
+        while (exception is SchedulerException && exception.InnerException != null)
         {
-            try
-            {
-                await _reporter.ReportJobExecutionAsync(new()
-                {
-                    Failed = jobException != null,
-                    FailMessage = GetFailMessage(jobException),
-                    FireTimeUtc = context.FireTimeUtc,
-                    Host = (string)context.JobDetail.JobDataMap[Constants.JobHostName],
-                    Name = context.JobInstance.GetType().Name,
-                    NextFireTimeUtc = context.NextFireTimeUtc,
-                    RunTime = context.JobRunTime
-                });
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, "Error reporting job execution");
-            }
+            exception = exception.InnerException;
         }
 
-        private string? GetFailMessage(Exception? exception)
-        {
-            if (exception == null)
-            {
-                return null;
-            }
-
-            while (exception is SchedulerException && exception.InnerException != null)
-            {
-                exception = exception.InnerException;
-            }
-
-            return exception.Message;
-        }
+        return exception.Message;
     }
 }

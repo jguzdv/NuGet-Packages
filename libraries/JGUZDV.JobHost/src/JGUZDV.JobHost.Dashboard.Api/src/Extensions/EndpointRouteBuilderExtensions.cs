@@ -1,33 +1,32 @@
-﻿using JGUZDV.JobHost.Dashboard.Shared;
+using JGUZDV.JobHost.Dashboard.Shared;
 using JGUZDV.JobHost.Shared;
 
-namespace JGUZDV.JobHost.Dashboard.Extensions
+namespace JGUZDV.JobHost.Dashboard.Extensions;
+
+/// <summary>
+/// Extension class for endpoint route builder
+/// </summary>
+public static class EndpointRouteBuilderExtensions
 {
     /// <summary>
-    /// Extension class for endpoint route builder
+    /// Maps endpoints required by the dashboard
     /// </summary>
-    public static class EndpointRouteBuilderExtensions
+    /// <param name="builder"></param>
+    /// <returns></returns>
+    public static IEndpointRouteBuilder MapJobHostDashboardApi(this IEndpointRouteBuilder builder)
     {
-        /// <summary>
-        /// Maps endpoints required by the dashboard
-        /// </summary>
-        /// <param name="builder"></param>
-        /// <returns></returns>
-        public static IEndpointRouteBuilder MapJobHostDashboardApi(this IEndpointRouteBuilder builder)
+        builder.MapGet(Routes.GetJobs, async (IDashboardService service, HttpContext context) =>
         {
-            builder.MapGet(Routes.GetJobs, async (IDashboardService service, HttpContext context) =>
-            {
-                var result = await service.GetJobs(context.RequestAborted);
+            var result = await service.GetJobs(context.RequestAborted);
 
-                return Results.Ok(result);
-            });
+            return Results.Ok(result);
+        });
 
-            builder.MapPost(Routes.ExecuteNowTemplate, async (int jobId, IDashboardService service, HttpContext context) =>
-            {
-                await service.ExecuteNow(jobId, context.RequestAborted);
-            });
+        builder.MapPost(Routes.ExecuteNowTemplate, async (int jobId, IDashboardService service, HttpContext context) =>
+        {
+            await service.ExecuteNow(jobId, context.RequestAborted);
+        });
 
-            return builder;
-        }
+        return builder;
     }
 }

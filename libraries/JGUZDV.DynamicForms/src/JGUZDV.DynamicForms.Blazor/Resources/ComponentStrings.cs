@@ -1,9 +1,8 @@
-namespace JGUZDV.DynamicForms.Blazor.Resources
+namespace JGUZDV.DynamicForms.Blazor.Resources;
+
+/// <summary>
+/// 
+/// </summary>
+public class ComponentStrings
 {
-    /// <summary>
-    /// 
-    /// </summary>
-    public class ComponentStrings
-    {
-    }
 }

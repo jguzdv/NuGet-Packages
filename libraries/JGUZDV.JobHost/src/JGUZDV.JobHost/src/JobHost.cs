@@ -8,152 +8,151 @@ using Microsoft.Extensions.Hosting;
 
 using Quartz;
 
-namespace JGUZDV.JobHost
+namespace JGUZDV.JobHost;
+
+/// <summary>
+/// Provides static methods for creating and configuring a host environment for job scheduling and management.
+/// </summary>
+public static class JobHost
 {
     /// <summary>
-    /// Provides static methods for creating and configuring a host environment for job scheduling and management.
+    /// Creates a host builder for configuring the job hosting environment.
     /// </summary>
-    public static class JobHost
+    /// <param name="args"></param>
+    /// <param name="configureWindowsService"></param>
+    /// <param name="configureQuartz"></param>
+    /// <returns></returns>
+    public static HostApplicationBuilder CreateJobHostBuilder(string[] args, Action<WindowsServiceLifetimeOptions> configureWindowsService, Action<QuartzHostedServiceOptions> configureQuartz)
     {
-        /// <summary>
-        /// Creates a host builder for configuring the job hosting environment.
-        /// </summary>
-        /// <param name="args"></param>
-        /// <param name="configureWindowsService"></param>
-        /// <param name="configureQuartz"></param>
-        /// <returns></returns>
-        public static HostApplicationBuilder CreateJobHostBuilder(string[] args, Action<WindowsServiceLifetimeOptions> configureWindowsService, Action<QuartzHostedServiceOptions> configureQuartz)
+        var builder = Host.CreateApplicationBuilder(args);
+        builder.AddJGUZDVOpenTelemetry();
+
+        builder.Services.AddQuartzHostedService(x =>
         {
-            var builder = Host.CreateApplicationBuilder(args);
-            builder.AddJGUZDVOpenTelemetry();
+            configureQuartz(x);
+            x.AwaitApplicationStarted = true;
+        });
 
-            builder.Services.AddQuartzHostedService(x =>
-            {
-                configureQuartz(x);
-                x.AwaitApplicationStarted = true;
-            });
+        var disableJobSelection = builder.Configuration.GetValue<bool?>($"{Constants.DefaultConfigSection}:DisableDevelopmentJobSelection") ?? false;
+        var isDevelopmentEnv = builder.Environment.IsDevelopment();
+        if (isDevelopmentEnv && !disableJobSelection)
+        {
+            builder.Services.AddHostedService<JobHostDebugService>();
+        }
 
-            var disableJobSelection = builder.Configuration.GetValue<bool?>($"{Constants.DefaultConfigSection}:DisableDevelopmentJobSelection") ?? false;
-            var isDevelopmentEnv = builder.Environment.IsDevelopment();
-            if (isDevelopmentEnv && !disableJobSelection)
+        if (!isDevelopmentEnv)
+        {
+            var hasFileSection = builder.Configuration.GetSection("Logging:File").Exists();
+
+            if (hasFileSection)
             {
-                builder.Services.AddHostedService<JobHostDebugService>();
+
+                var logFileFormat = !isDevelopmentEnv ? LoggingFileFormat.Json : LoggingFileFormat.PlainText;
+                builder.Logging.AddJGUZDVLogging(builder.Services, logFileFormat);
             }
+        }
 
-            if (!isDevelopmentEnv)
-            {
-                var hasFileSection = builder.Configuration.GetSection("Logging:File").Exists();
+        builder.Services.AddWindowsService(configureWindowsService);
 
-                if (hasFileSection)
-                {
+        return builder;
+    }
 
-                    var logFileFormat = !isDevelopmentEnv ? LoggingFileFormat.Json : LoggingFileFormat.PlainText;
-                    builder.Logging.AddJGUZDVLogging(builder.Services, logFileFormat);
-                }
-            }
+    /// <summary>
+    /// Extends the host builder to configure job monitoring.
+    /// </summary>
+    /// <param name="builder">The host builder to extend.</param>
+    /// <param name="section">Configuration section containing dashboard settings (default is <see cref="Constants.DefaultDashboardConfigSection"/>).</param>
+    /// <returns>The extended host builder.</returns>
+    /// <exception cref="InvalidOperationException"></exception>
+    public static HostApplicationBuilder UseJobReporting<T>(this HostApplicationBuilder builder,
+      string section = Constants.DefaultDashboardConfigSection) where T : class, IJobExecutionManager
+    {
+        builder.ConfigureReporting<T>(x =>
+        {
+            builder.Configuration.GetSection(section).Bind(x);
+        });
 
-            builder.Services.AddWindowsService(configureWindowsService);
+        return builder;
+    }
 
+    private static void ConfigureReporting<T>(this IHostApplicationBuilder builder, Action<JobReportOptions> configureOptions) where T : class, IJobExecutionManager
+    {
+        builder.Services.Configure<JobReportOptions>(x =>
+        {
+            configureOptions(x);
+        });
+
+        builder.Services.TryAddSingleton<IJobExecutionManager, T>();
+
+        builder.Properties[Constants.UsesDashboard] = true;
+
+        builder.Services.AddQuartz(x =>
+        {
+            var matcher = GroupMatcher<JobKey>.GroupEquals(JobKey.DefaultGroup);
+            x.AddJobListener<JobListener>(matcher);
+        });
+
+        builder.Services.AddHostedService<RegisterHost>();
+    }
+
+    /// <summary>
+    /// Extends the host builder to configure job monitoring with specified parameters.
+    /// </summary>
+    /// <param name="builder">The host builder to extend.</param>
+    /// <param name="configureOptions">Action that configures the <see cref="JobReportOptions"/></param>
+    /// <returns>The extended host builder.</returns>
+    public static HostApplicationBuilder UseJobReporting<T>(this HostApplicationBuilder builder,
+        Action<JobReportOptions> configureOptions) where T : class, IJobExecutionManager
+    {
+        builder.ConfigureReporting<T>(configureOptions);
+        return builder;
+    }
+
+    /// <summary>
+    /// Adds a hosted job to the host environment based on whether a dashboard is being used or not.
+    /// </summary>
+    public static HostApplicationBuilder AddHostedJob<TJob>(this HostApplicationBuilder builder)
+        where TJob : class, IJob
+    {
+
+        var schedule = builder.Configuration[$"{Constants.DefaultConfigSection}:{typeof(TJob).Name}"]
+            ?? throw new InvalidOperationException($"'{Constants.DefaultConfigSection}:{typeof(TJob).Name}' could not be read from configuration.");
+        if (schedule == "false")
+        {
             return builder;
         }
 
-        /// <summary>
-        /// Extends the host builder to configure job monitoring.
-        /// </summary>
-        /// <param name="builder">The host builder to extend.</param>
-        /// <param name="section">Configuration section containing dashboard settings (default is <see cref="Constants.DefaultDashboardConfigSection"/>).</param>
-        /// <returns>The extended host builder.</returns>
-        /// <exception cref="InvalidOperationException"></exception>
-        public static HostApplicationBuilder UseJobReporting<T>(this HostApplicationBuilder builder,
-          string section = Constants.DefaultDashboardConfigSection) where T : class, IJobExecutionManager
+        builder.AddHostedJob<TJob>(schedule);
+
+        return builder;
+    }
+
+    /// <summary>
+    /// Adds a hosted job to the host environment using a specified generic type 
+    /// with its cron schedule retrieved from configuration.
+    /// </summary>
+    /// <param name="builder">The host builder to extend.</param>
+    /// <param name="cronSchedule">The cron schedule for added Job.</param>
+    /// <returns>The extended host builder.</returns>
+    public static void AddHostedJob<TJob>(this IHostApplicationBuilder builder, string cronSchedule)
+        where TJob : class, IJob
+    {
+        if (builder.Properties.ContainsKey(Constants.UsesDashboard) && builder.Properties[Constants.UsesDashboard] as bool? == true)
         {
-            builder.ConfigureReporting<T>(x =>
+            builder.Services.AddSingleton(x => new RegisterJob(typeof(TJob), cronSchedule));
+        }
+        else
+        {
+            builder.Services.AddQuartz(q =>
             {
-                builder.Configuration.GetSection(section).Bind(x);
+                var jobKey = new JobKey(typeof(TJob).Name);
+                q.AddJob<TJob>(cfg => cfg
+                    .WithIdentity(jobKey)
+                    .DisallowConcurrentExecution());
+                q.AddTrigger(opts => opts
+                    .ForJob(jobKey)
+                    .WithCronSchedule(cronSchedule));
             });
-
-            return builder;
-        }
-
-        private static void ConfigureReporting<T>(this IHostApplicationBuilder builder, Action<JobReportOptions> configureOptions) where T : class, IJobExecutionManager
-        {
-            builder.Services.Configure<JobReportOptions>(x =>
-            {
-                configureOptions(x);
-            });
-
-            builder.Services.TryAddSingleton<IJobExecutionManager, T>();
-
-            builder.Properties[Constants.UsesDashboard] = true;
-
-            builder.Services.AddQuartz(x =>
-            {
-                var matcher = GroupMatcher<JobKey>.GroupEquals(JobKey.DefaultGroup);
-                x.AddJobListener<JobListener>(matcher);
-            });
-
-            builder.Services.AddHostedService<RegisterHost>();
-        }
-
-        /// <summary>
-        /// Extends the host builder to configure job monitoring with specified parameters.
-        /// </summary>
-        /// <param name="builder">The host builder to extend.</param>
-        /// <param name="configureOptions">Action that configures the <see cref="JobReportOptions"/></param>
-        /// <returns>The extended host builder.</returns>
-        public static HostApplicationBuilder UseJobReporting<T>(this HostApplicationBuilder builder,
-            Action<JobReportOptions> configureOptions) where T : class, IJobExecutionManager
-        {
-            builder.ConfigureReporting<T>(configureOptions);
-            return builder;
-        }
-
-        /// <summary>
-        /// Adds a hosted job to the host environment based on whether a dashboard is being used or not.
-        /// </summary>
-        public static HostApplicationBuilder AddHostedJob<TJob>(this HostApplicationBuilder builder)
-            where TJob : class, IJob
-        {
-
-            var schedule = builder.Configuration[$"{Constants.DefaultConfigSection}:{typeof(TJob).Name}"]
-                ?? throw new InvalidOperationException($"'{Constants.DefaultConfigSection}:{typeof(TJob).Name}' could not be read from configuration.");
-            if (schedule == "false")
-            {
-                return builder;
-            }
-
-            builder.AddHostedJob<TJob>(schedule);
-
-            return builder;
-        }
-
-        /// <summary>
-        /// Adds a hosted job to the host environment using a specified generic type 
-        /// with its cron schedule retrieved from configuration.
-        /// </summary>
-        /// <param name="builder">The host builder to extend.</param>
-        /// <param name="cronSchedule">The cron schedule for added Job.</param>
-        /// <returns>The extended host builder.</returns>
-        public static void AddHostedJob<TJob>(this IHostApplicationBuilder builder, string cronSchedule)
-            where TJob : class, IJob
-        {
-            if (builder.Properties.ContainsKey(Constants.UsesDashboard) && builder.Properties[Constants.UsesDashboard] as bool? == true)
-            {
-                builder.Services.AddSingleton(x => new RegisterJob(typeof(TJob), cronSchedule));
-            }
-            else
-            {
-                builder.Services.AddQuartz(q =>
-                {
-                    var jobKey = new JobKey(typeof(TJob).Name);
-                    q.AddJob<TJob>(cfg => cfg
-                        .WithIdentity(jobKey)
-                        .DisallowConcurrentExecution());
-                    q.AddTrigger(opts => opts
-                        .ForJob(jobKey)
-                        .WithCronSchedule(cronSchedule));
-                });
-            }
         }
     }
 }
