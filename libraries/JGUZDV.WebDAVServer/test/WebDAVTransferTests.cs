@@ -148,6 +148,9 @@ public class WebDAVTransferTests
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
             Assert.Equal(HttpStatusCode.Created, await Send(client, "COPY", "/base/dav/write/file%20name.txt", "/base/dav/write/copy%20name.txt"));
             Assert.Equal("contents", File.ReadAllText(Path.Combine(root, "copy name.txt")));
+            var absoluteDestination = new Uri(client.BaseAddress, "/base/dav/write/absolute%20copy.txt").AbsoluteUri;
+            Assert.Equal(HttpStatusCode.Created, await Send(client, "COPY", "/base/dav/write/file%20name.txt", absoluteDestination));
+            Assert.Equal("contents", File.ReadAllText(Path.Combine(root, "absolute copy.txt")));
             Assert.Equal(HttpStatusCode.BadRequest, await Send(client, "COPY", "/base/dav/write/file%20name.txt", "/base/other/write/copy.txt"));
             Assert.False(File.Exists(Path.Combine(root, "copy.txt")));
             using var request = new HttpRequestMessage(new HttpMethod("PROPFIND"), "/base/dav/write/file%20name.txt");
@@ -168,7 +171,7 @@ public class WebDAVTransferTests
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
         if (destination is not null)
         {
-            request.Headers.TryAddWithoutValidation("Destination", Uri.TryCreate(destination, UriKind.Absolute, out var absolute) ? absolute.ToString() : new Uri(client.BaseAddress!, destination).ToString());
+            request.Headers.TryAddWithoutValidation("Destination", new Uri(client.BaseAddress!, destination).AbsoluteUri);
         }
 
         if (overwrite is not null)
