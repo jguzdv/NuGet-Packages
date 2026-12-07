@@ -7,9 +7,10 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "es-build": "esbuild typescript/src/BlazorMap.ts --outdir=wwwroot/js/BlazorMap --bundle --format=esm",
-    "build:Debug": "npm run es-build",
-    "build:Release": "npm run es-build -- --minify --target=chrome90,firefox90,safari15",
-    "serve": "npm run es-build -- --servedir=wwwroot"
+    "es-build:worker": "esbuild node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs --outfile=wwwroot/js/BlazorMap/maplibre-gl-worker.mjs --bundle --format=esm",
+    "build:Debug": "npm run es-build && npm run es-build:worker",
+    "build:Release": "npm run es-build -- --minify --target=chrome90,firefox90,safari15 && npm run es-build:worker -- --minify --target=chrome90,firefox90,safari15",
+    "serve": "npm run es-build:worker && npm run es-build -- --servedir=wwwroot"
   },
   "author": "",
   "license": "ISC",

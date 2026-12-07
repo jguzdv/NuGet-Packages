@@ -130,21 +130,17 @@ class BlazorMap {
                     continue;
                 }
 
-                map.loadImage(this.buildUrl(image.imgUrl), function (error, icon) {
-                    if (error) {
-                        console.error(`Image: ${image.id} could not load!`, error);
-                    }
+                try {
+                    const icon = await map.loadImage(this.buildUrl(image.imgUrl));
                     if (!map.hasImage(image.id)) {
-                        try {
-                            map.addImage(image.id, icon!);
-                        } catch (error) {
-                            console.error(`Image: ${image.id} could not be added!`, error);
-                        }
+                        map.addImage(image.id, icon.data);
                     }
                     else {
                         console.warn("Image" + image.id + " already added");
                     }
-                });
+                } catch (error) {
+                    console.error(`Image: ${image.id} could not be loaded or added!`, error);
+                }
             }
         } else {
             console.debug("No images were found!");
@@ -221,7 +217,7 @@ class BlazorMap {
         let source = map.getSource(id);
         if (source) {
             console.debug(`Setting source data for ${id}.`, source);
-            (<GeoJSONSource>source).setData(data);
+            await (<GeoJSONSource>source).setData(data);
         }
         else {
             console.debug(`Adding source definition for ${id}.`);
