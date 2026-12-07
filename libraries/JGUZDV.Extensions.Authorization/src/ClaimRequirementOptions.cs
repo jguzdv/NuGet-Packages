@@ -33,7 +33,7 @@ public class ClaimRequirementOptions : IValidatableObject
     /// <summary>
     /// Gets or sets a value indicating whether wildcard matching is disabled.
     /// </summary>
-    public bool DisableWildcardMatch { get; set; } = false;
+    public bool DisableWildcardMatch { get; set; }
 
     /// <summary>
     /// Gets or sets the comparison type for the claim type.

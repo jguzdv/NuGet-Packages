@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
 using JGUZDV.DynamicForms.Serialization;
@@ -36,7 +36,7 @@ public interface IConstraint : IValidatableObject
     /// <summary>
     /// Gets the unique identifier of the constraint. This will be used as discriminator during serialization and deserialization of constraints.
     /// </summary>
-    virtual static ConstraintId ConstraintId { get; } = new();
+    virtual static ConstraintId ConstraintId { get; }
 
     /// <summary>
     /// Gets the display name of the constraint. This will be used for localization and user-friendly representation of the constraint.

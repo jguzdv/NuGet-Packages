@@ -18,7 +18,7 @@ public abstract partial class CommandHandler<TCommand, TContext> : ICommandHandl
     /// <summary>
     /// If set to true, authorization will be skipped.
     /// </summary>
-    protected bool SkipAuthorization { get; set; } = false;
+    protected bool SkipAuthorization { get; set; }
 
     /// <summary>
     /// Initializes the command context.

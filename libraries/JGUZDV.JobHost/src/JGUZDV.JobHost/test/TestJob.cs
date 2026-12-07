@@ -1,4 +1,4 @@
-﻿using Quartz;
+using Quartz;
 
 namespace JGUZDV.JobHost.Tests
 {
@@ -60,10 +60,10 @@ namespace JGUZDV.JobHost.Tests
 
     internal class JobHostWrapper
     {
-        public bool TestValue { get; set; } = false;
-        public bool TestValue2 { get; set; } = false;
-        public bool TestValue3 { get; set; } = false;
-       
+        public bool TestValue { get; set; }
+        public bool TestValue2 { get; set; }
+        public bool TestValue3 { get; set; }
+
     }
 
 }

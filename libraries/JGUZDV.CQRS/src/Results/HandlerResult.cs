@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace JGUZDV.CQRS
 {
@@ -7,8 +7,8 @@ namespace JGUZDV.CQRS
         /// <summary>
         /// Indicates, if the handler was successfull or not
         /// </summary>
-        public bool IsSuccess { get; protected set; } = false;
-        
+        public bool IsSuccess { get; protected set; }
+
         /// <summary>
         /// Contains warning codes, if the handler issued any warnings about the current process.
         /// Should only be set in success or partial success cases.
