@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using Xunit;
+using System.Collections;
 
 namespace JGUZDV.Linq.Tests;
 

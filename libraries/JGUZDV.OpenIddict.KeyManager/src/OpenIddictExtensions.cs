@@ -1,4 +1,4 @@
-﻿using JGUZDV.OpenIddict.KeyManager;
+using JGUZDV.OpenIddict.KeyManager;
 using JGUZDV.OpenIddict.KeyManager.Configuration;
 using JGUZDV.OpenIddict.KeyManager.KeyGen;
 using JGUZDV.OpenIddict.KeyManager.Model;
@@ -33,7 +33,9 @@ public static class OpenIddictKeyManagerExtensions
         }
 
         if(configureAction != null)
+        {
             services.Configure(configureAction);
+        }
 
         return services;
     }

@@ -1,9 +1,6 @@
-﻿using System.Security;
+namespace JGUZDV.OpenIddict.KeyManager.Configuration;
 
-namespace JGUZDV.OpenIddict.KeyManager.Configuration
+public class X509Options
 {
-    public class X509Options
-    {
-        public string? CertificatePassword { get; set; }
-    }
+    public string? CertificatePassword { get; set; }
 }

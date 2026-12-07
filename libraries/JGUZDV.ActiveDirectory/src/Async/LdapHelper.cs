@@ -1,4 +1,3 @@
-﻿using System.ComponentModel;
 using System.DirectoryServices.Protocols;
 using System.Net;
 using System.Text;
@@ -184,7 +183,9 @@ public static class LdapHelper
     public static string EncodeForFilter(string? input)
     {
         if (input == null)
+        {
             return "";
+        }
 
         var sb = new StringBuilder(input.Length * 2);
         var previousWasWhitespace = false;

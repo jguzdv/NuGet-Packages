@@ -1,4 +1,3 @@
-﻿namespace JGUZDV.CQRS.Commands
-{
-    public interface ICommand { }
-}
+namespace JGUZDV.CQRS.Commands;
+
+public interface ICommand { }

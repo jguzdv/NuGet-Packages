@@ -1,4 +1,4 @@
-﻿using JGUZDV.OpenIddict.KeyManager.Model;
+using JGUZDV.OpenIddict.KeyManager.Model;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -29,20 +29,19 @@ public class OpenIdDictServerConfiguration : IConfigureOptions<OpenIddictServerO
         var utcNow = _timeProvider.GetUtcNow();
 
         foreach(var signingKey in _keyContainer.SignatureKeys.Where(x => x.NotBefore <= utcNow && x.NotAfter >= utcNow))
+        {
             AddSignatureKey(signingKey.SecurityKey);
-        
+        }
 
-        foreach(var encryptionKey in _keyContainer.EncryptionKeys.Where(x => x.NotBefore <= utcNow && x.NotAfter >= utcNow))
+        foreach (var encryptionKey in _keyContainer.EncryptionKeys.Where(x => x.NotBefore <= utcNow && x.NotAfter >= utcNow))
+        {
             AddEncryptionKey(encryptionKey.SecurityKey);
-
+        }
 
         void AddEncryptionKey(SecurityKey key)
         {
 
-            if (key is null)
-            {
-                throw new ArgumentNullException(nameof(key));
-            }
+            ArgumentNullException.ThrowIfNull(key);
 
             // If the encryption key is an asymmetric security key, ensure it has a private key.
             if (key is AsymmetricSecurityKey asymmetricSecurityKey &&
@@ -74,10 +73,7 @@ public class OpenIdDictServerConfiguration : IConfigureOptions<OpenIddictServerO
 
         void AddSignatureKey(SecurityKey key)
         {
-            if (key is null)
-            {
-                throw new ArgumentNullException(nameof(key));
-            }
+            ArgumentNullException.ThrowIfNull(key);
 
             // If the signing key is an asymmetric security key, ensure it has a private key.
             if (key is AsymmetricSecurityKey asymmetricSecurityKey &&

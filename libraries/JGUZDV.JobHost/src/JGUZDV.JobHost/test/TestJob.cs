@@ -1,69 +1,67 @@
-﻿using Quartz;
+using Quartz;
 
-namespace JGUZDV.JobHost.Tests
+namespace JGUZDV.JobHost.Tests;
+
+internal class TestJob : IJob
 {
-    internal class TestJob : IJob
+    public TestJob(JobHostWrapper jobHostWrapper)
     {
-        public TestJob(JobHostWrapper jobHostWrapper)
-        {
-            JobHostWrapper = jobHostWrapper;
-        }
-
-        public JobHostWrapper JobHostWrapper { get; set; }
-
-        public ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
-        {
-            JobHostWrapper.TestValue = true;
-            return ValueTask.CompletedTask;
-        }
+        JobHostWrapper = jobHostWrapper;
     }
 
-    internal class TestJob2 : IJob
+    public JobHostWrapper JobHostWrapper { get; set; }
+
+    public ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
     {
-        public TestJob2(JobHostWrapper jobHostWrapper)
-        {
-            JobHostWrapper = jobHostWrapper;
-        }
+        JobHostWrapper.TestValue = true;
+        return ValueTask.CompletedTask;
+    }
+}
 
-        public JobHostWrapper JobHostWrapper { get; set; }
-
-        public ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
-        {
-            JobHostWrapper.TestValue2 = true;
-            return ValueTask.CompletedTask;
-        }
+internal class TestJob2 : IJob
+{
+    public TestJob2(JobHostWrapper jobHostWrapper)
+    {
+        JobHostWrapper = jobHostWrapper;
     }
 
-    internal class TestJob3 : IJob
+    public JobHostWrapper JobHostWrapper { get; set; }
+
+    public ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
     {
-        public TestJob3(JobHostWrapper jobHostWrapper)
-        {
-            JobHostWrapper = jobHostWrapper;
-        }
+        JobHostWrapper.TestValue2 = true;
+        return ValueTask.CompletedTask;
+    }
+}
 
-        public JobHostWrapper JobHostWrapper { get; set; }
-
-        public ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
-        {
-            JobHostWrapper.TestValue3 = true;
-            return ValueTask.CompletedTask;
-        }
+internal class TestJob3 : IJob
+{
+    public TestJob3(JobHostWrapper jobHostWrapper)
+    {
+        JobHostWrapper = jobHostWrapper;
     }
 
-    internal class FailJob : IJob
-    {
-        public ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
-        {
-            return ValueTask.FromException(new Exception());
-        }
-    }
+    public JobHostWrapper JobHostWrapper { get; set; }
 
-    internal class JobHostWrapper
+    public ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
     {
-        public bool TestValue { get; set; } = false;
-        public bool TestValue2 { get; set; } = false;
-        public bool TestValue3 { get; set; } = false;
-       
+        JobHostWrapper.TestValue3 = true;
+        return ValueTask.CompletedTask;
     }
+}
+
+internal class FailJob : IJob
+{
+    public ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
+    {
+        return ValueTask.FromException(new Exception());
+    }
+}
+
+internal class JobHostWrapper
+{
+    public bool TestValue { get; set; }
+    public bool TestValue2 { get; set; }
+    public bool TestValue3 { get; set; }
 
 }

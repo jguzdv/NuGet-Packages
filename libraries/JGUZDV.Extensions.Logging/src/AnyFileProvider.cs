@@ -1,62 +1,63 @@
-﻿using Karambolo.Extensions.Logging.File;
+using Karambolo.Extensions.Logging.File;
 
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.FileProviders.Internal;
 using Microsoft.Extensions.FileProviders.Physical;
 using Microsoft.Extensions.Primitives;
 
-namespace JGUZDV.Extensions.Logging
+namespace JGUZDV.Extensions.Logging;
+
+internal class AnyFileProvider : IFileProvider
 {
-    internal class AnyFileProvider : IFileProvider
+    public IDirectoryContents GetDirectoryContents(string path)
     {
-        public IDirectoryContents GetDirectoryContents(string path)
+        if (!Path.IsPathRooted(path))
         {
-            if (!Path.IsPathRooted(path))
-            {
-                throw new ArgumentException($"The path '{path}' is not rooted.", nameof(path));
-            }
-
-            return new PhysicalDirectoryContents(path);
+            throw new ArgumentException($"The path '{path}' is not rooted.", nameof(path));
         }
 
-        public IFileInfo GetFileInfo(string path)
-        {
-            if (!Path.IsPathRooted(path))
-            {
-                throw new ArgumentException($"The path '{path}' is not rooted.", nameof(path));
-            }
-
-            return new PhysicalFileInfo(new FileInfo(path));
-        }
-
-        public IChangeToken Watch(string filter)
-        {
-            throw new NotImplementedException();
-        }
+        return new PhysicalDirectoryContents(path);
     }
 
-    internal class PhysicalFileAppender : IFileAppender
+    public IFileInfo GetFileInfo(string path)
     {
-        public IFileProvider FileProvider { get; }
-
-        public PhysicalFileAppender()
+        if (!Path.IsPathRooted(path))
         {
-            FileProvider = new AnyFileProvider();
+            throw new ArgumentException($"The path '{path}' is not rooted.", nameof(path));
         }
 
-        public Stream CreateAppendStream(IFileInfo fileInfo)
+        return new PhysicalFileInfo(new FileInfo(path));
+    }
+
+    public IChangeToken Watch(string filter)
+    {
+        throw new NotImplementedException();
+    }
+}
+
+internal class PhysicalFileAppender : IFileAppender
+{
+    public IFileProvider FileProvider { get; }
+
+    public PhysicalFileAppender()
+    {
+        FileProvider = new AnyFileProvider();
+    }
+
+    public Stream CreateAppendStream(IFileInfo fileInfo)
+    {
+        return new FileStream(fileInfo.PhysicalPath!, FileMode.Append, FileAccess.Write, FileShare.Read, 4096, FileOptions.SequentialScan | FileOptions.Asynchronous);
+    }
+
+    public Task<bool> EnsureDirAsync(IFileInfo fileInfo, CancellationToken cancellationToken = default)
+    {
+        string dirPath = Path.GetDirectoryName(fileInfo.PhysicalPath)!;
+        if (Directory.Exists(dirPath))
         {
-            return new FileStream(fileInfo.PhysicalPath!, FileMode.Append, FileAccess.Write, FileShare.Read, 4096, FileOptions.SequentialScan | FileOptions.Asynchronous);
+            return Task.FromResult(false);
         }
 
-        public Task<bool> EnsureDirAsync(IFileInfo fileInfo, CancellationToken cancellationToken = default)
-        {
-            string dirPath = Path.GetDirectoryName(fileInfo.PhysicalPath)!;
-            if (Directory.Exists(dirPath))
-                return Task.FromResult(false);
-
-            Directory.CreateDirectory(dirPath);
-            return Task.FromResult(true);
-        }
+        Directory.CreateDirectory(dirPath);
+        return Task.FromResult(true);
     }
 }

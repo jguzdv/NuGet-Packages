@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.Data;
 using System.Text.Json.Serialization;
 
@@ -85,7 +85,9 @@ public class RangeConstraint : IConstraint
             }
 
             if (!isValid)
+            {
                 yield return new ValidationResult("Constraint.Validation.Range", fields!);
+            }
         }
     }
 
@@ -104,6 +106,8 @@ public class RangeConstraint : IConstraint
             }
         }
         if (MaxValue == null && MinValue == null)
+        {
             yield return new ValidationResult("Min or Max must be set");
+        }
     }
 }

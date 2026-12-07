@@ -1,4 +1,4 @@
-﻿using JGUZDV.ClientStorage.Entries;
+using JGUZDV.ClientStorage.Entries;
 
 using Microsoft.Extensions.Caching.Memory;
 
@@ -95,7 +95,10 @@ public class ClientStore : IDisposable
         _ = InitKey<T>(key);
 
         if (storeOptions.UsesBackgroundRefresh)
+        {
             StartBackgroundRefresh(key, storeOptions.ValueExpiry);
+        }
+
         KeyRegistered?.Invoke(new StoreChangedEvent { Key = key });
     }
 
@@ -190,7 +193,9 @@ public class ClientStore : IDisposable
             await RefreshEntry(key);
             item = _cache.Get<StoreEntry<T>>(key);
             if (item is null)
+            {
                 throw new InvalidOperationException("tried to access cache after failed refresh");
+            }
 
             var context = new LoadingContext { Key = key, LoadedHot = true };
             StoreEntryLoaded?.Invoke(context);
@@ -225,7 +230,9 @@ public class ClientStore : IDisposable
     public Task<StoreEntryResult<T>> GetOrLoadEntry<T>(string key, StoreOptions<T> storeOptions) where T : class
     {
         if (!_jobInformation.ContainsKey(key))
+        {
             Register(key, storeOptions);
+        }
 
         return GetEntry<T>(key);
     }
@@ -261,7 +268,9 @@ public class ClientStore : IDisposable
         var jobInfo = _jobInformation.GetValueOrDefault(key);
 
         if (ct.IsCancellationRequested == true)
+        {
             return;
+        }
 
         var loadFunc = jobInfo.LoadFunc;
         var expiresIn = jobInfo.ExiresIn;
@@ -270,7 +279,9 @@ public class ClientStore : IDisposable
             .ContinueWith(_ => loadFunc(ct).ContinueWith(t =>
             {
                 if (!t.IsCompletedSuccessfully || ct.IsCancellationRequested)
+                {
                     return;
+                }
 
                 var entry = jobInfo.CreateEntry((t.Result, DateTimeOffset.Now, DateTimeOffset.Now.AddTicks(expiresIn.Ticks)));
 
@@ -308,7 +319,9 @@ public class ClientStore : IDisposable
         foreach (var job in _jobInformation)
         {
             if (!job.Value.UseBackgroundRefresh)
+            {
                 continue;
+            }
 
             var entry = _cache.Get<IStoreEntry>(job.Key);
 

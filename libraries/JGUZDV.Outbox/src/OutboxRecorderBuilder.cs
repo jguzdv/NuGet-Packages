@@ -1,7 +1,5 @@
-﻿using JGUZDV.Outbox.Abstractions;
-using JGUZDV.Outbox.EntityFrameworkCore;
+using JGUZDV.Outbox.Abstractions;
 
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 

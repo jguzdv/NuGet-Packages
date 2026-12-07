@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Localization;
 
 namespace JGUZDV.CQRS.AspNetCore.Http;
@@ -31,9 +31,13 @@ public static class HandlerResultExtensions
     private static IResult Generic(HandlerResult r)
     {
         if (r.IsSuccess)
+        {
             return Results.Ok();
+        }
         else
+        {
             return Results.StatusCode(500);
+        }
     }
 
 
@@ -49,7 +53,9 @@ public static class HandlerResultExtensions
         static List<string> GetOrCreate(Dictionary<string, List<string>> dictionary, string key)
         {
             if (dictionary.ContainsKey(key))
+            {
                 return dictionary[key];
+            }
 
             return dictionary[key] = new();
         }
@@ -58,7 +64,9 @@ public static class HandlerResultExtensions
         foreach (var validationError in r.ValidationErrors)
         {
             if (string.IsNullOrWhiteSpace(validationError.ErrorMessage))
+            {
                 continue;
+            }
 
             var members = validationError.MemberNames.Any()
                 ? validationError.MemberNames
@@ -69,9 +77,13 @@ public static class HandlerResultExtensions
             {
                 var memberErrors = GetOrCreate(errors, member);
                 if (sl != null)
+                {
                     memberErrors.Add(sl[validationError.ErrorMessage]);
+                }
                 else
+                {
                     memberErrors.Add(validationError.ErrorMessage);
+                }
             }
         }
 

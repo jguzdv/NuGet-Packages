@@ -1,4 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Reflection;
 using System.Resources;
@@ -50,7 +50,9 @@ public class L10nString : IEquatable<L10nString>, IEqualityComparer<L10nString>
         :this()
     {
         foreach (var (k, v) in values)
+        {
             SetValue(k, v);
+        }
     }
 
     /// <summary>
@@ -97,30 +99,44 @@ public class L10nString : IEquatable<L10nString>, IEqualityComparer<L10nString>
     {
         // We're shortcutting, if this is empty.
         if (_values.Count == 0)
+        {
             return null;
+        }
 
         string? result;
 
         // The best match will always be the one with the original requested language
         if (_values.TryGetValue(cultureName, out result))
+        {
             return result;
+        }
 
         // Dropping region suffix, if exists
         var languagePrefix = cultureName.Split('-', 2).First();
         if(languagePrefix != cultureName)
+        {
             if (_values.TryGetValue(languagePrefix, out result))
+            {
                 return result;
+            }
+        }
 
         // If both did fail and the default language is not the requested language
         if (!EqualsCI(cultureName, DefaultCultureName) && !EqualsCI(languagePrefix, DefaultCultureName))
+        {
             return GetBestAvailableMatch(DefaultCultureName);
+        }
 
 
         // We'll get here, if we skipped the DefaultCulture, so we'll return by static preference list
         if (CulturePreferences != null) {
             foreach (var cn in CulturePreferences)
+            {
                 if (_values.TryGetValue(cn, out result))
+                {
                     return result;
+                }
+            }
         }
 
         // If we still did not return anything by now, we'll return the first value
@@ -149,7 +165,9 @@ public class L10nString : IEquatable<L10nString>, IEqualityComparer<L10nString>
     {
         var hashCode = base.GetHashCode();
         foreach(var entry in _values)
+        {
             hashCode = HashCode.Combine(hashCode, entry.Key.GetHashCode(), entry.Value.GetHashCode());
+        }
 
         return hashCode;
     }
@@ -169,18 +187,26 @@ public class L10nString : IEquatable<L10nString>, IEqualityComparer<L10nString>
     public bool Equals(L10nString? other)
     {
         if (other == null)
+        {
             return false;
+        }
 
         if (_values.Count != other._values.Count)
+        {
             return false;
+        }
 
         foreach (var entry in _values)
         {
             if (!other._values.TryGetValue(entry.Key, out string? value))
+            {
                 return false;
+            }
 
             if (!entry.Value.Equals(value))
+            {
                 return false;
+            }
         }
 
         return true;
@@ -189,10 +215,14 @@ public class L10nString : IEquatable<L10nString>, IEqualityComparer<L10nString>
     public bool Equals(L10nString? x, L10nString? y)
     {
         if (x == null && y == null)
+        {
             return true;
+        }
 
         if (x == null || y == null)
+        {
             return false;
+        }
 
         return x.Equals(y);
     }

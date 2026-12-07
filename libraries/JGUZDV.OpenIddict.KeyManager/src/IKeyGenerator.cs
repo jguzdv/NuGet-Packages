@@ -1,17 +1,16 @@
-﻿using JGUZDV.OpenIddict.KeyManager.Model;
+using JGUZDV.OpenIddict.KeyManager.Model;
 
 using Microsoft.IdentityModel.Tokens;
 
-namespace JGUZDV.OpenIddict.KeyManager
+namespace JGUZDV.OpenIddict.KeyManager;
+
+/// <summary>
+/// Interface for generating keys.
+/// </summary>
+public interface IKeyGenerator
 {
     /// <summary>
-    /// Interface for generating keys.
+    /// Creates a new key, if possible keyUsage, notBefore and notAfter are embedded into the key.
     /// </summary>
-    public interface IKeyGenerator
-    {
-        /// <summary>
-        /// Creates a new key, if possible keyUsage, notBefore and notAfter are embedded into the key.
-        /// </summary>
-        AsymmetricSecurityKey CreateKey(KeyUsage keyUsage, DateTimeOffset notBefore, DateTimeOffset notAfter);
-    }
+    AsymmetricSecurityKey CreateKey(KeyUsage keyUsage, DateTimeOffset notBefore, DateTimeOffset notAfter);
 }

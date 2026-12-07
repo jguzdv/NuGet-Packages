@@ -1,6 +1,5 @@
-﻿using JGUZDV.DynamicForms.Model.Constraints;
+using JGUZDV.DynamicForms.Model.Constraints;
 using JGUZDV.DynamicForms.Model.FieldTypes;
-using JGUZDV.L10n;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;

@@ -1,5 +1,3 @@
-﻿using System.Transactions;
-
 using JGUZDV.Outbox.Abstractions;
 
 using Microsoft.EntityFrameworkCore;

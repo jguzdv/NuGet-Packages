@@ -1,4 +1,4 @@
-﻿using JGUZDV.Outbox.Abstractions;
+using JGUZDV.Outbox.Abstractions;
 
 using MailKit.Net.Smtp;
 
@@ -98,7 +98,7 @@ public abstract class MailkitMessageSender<TMessageData> : IOutboxMessageSender
             try
             {
                 await EnsureConnected();
-                await _smtpClient.SendAsync(mimeMessage);
+                await _smtpClient.SendAsync(mimeMessage, ct);
                 break;
             }
             catch (Exception ex)
@@ -107,7 +107,7 @@ public abstract class MailkitMessageSender<TMessageData> : IOutboxMessageSender
                 {
                     if (_smtpClient.IsConnected)
                     {
-                        await _smtpClient.DisconnectAsync(true);
+                        await _smtpClient.DisconnectAsync(true, ct);
                     }
                 }
                 catch
@@ -120,7 +120,7 @@ public abstract class MailkitMessageSender<TMessageData> : IOutboxMessageSender
                 }
             }
 
-            await Task.Delay(TimeSpan.FromMilliseconds(Options.Value.RetryDelay));
+            await Task.Delay(TimeSpan.FromMilliseconds(Options.Value.RetryDelay), ct);
         }
     }
 

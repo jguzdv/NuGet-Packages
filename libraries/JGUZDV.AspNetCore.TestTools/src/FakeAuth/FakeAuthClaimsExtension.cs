@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Headers;
+using System.Net.Http.Headers;
 
 using Microsoft.AspNetCore.Http;
 
@@ -21,7 +21,9 @@ public static class FakeAuthClaimsExtension
     public static void AddFakeAuthClaims(this HttpClient client, string headerName, params FakeClaim[]? fakeAuthClaims)
     {
         if (fakeAuthClaims == null)
+        {
             return;
+        }
 
         client.DefaultRequestHeaders.AddFakeAuthClaims(headerName, fakeAuthClaims);
     }
@@ -45,7 +47,9 @@ public static class FakeAuthClaimsExtension
         params FakeClaim[]? fakeAuthClaims)
     {
         if (fakeAuthClaims == null)
+        {
             return message;
+        }
 
         message.Headers.AddFakeAuthClaims(headerName, fakeAuthClaims);
 
@@ -64,7 +68,9 @@ public static class FakeAuthClaimsExtension
     public static void AddFakeAuthClaims(this HttpRequestHeaders headers, string headerName, params FakeClaim[]? fakeAuthClaims)
     {
         if (fakeAuthClaims == null)
+        {
             return;
+        }
 
         var claimValues = fakeAuthClaims
             .Select(x => $"{x.Type}::{x.Value}");

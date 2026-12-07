@@ -10,7 +10,9 @@ public class FieldConverter : JsonConverter<Field>
     public override Field? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType != JsonTokenType.StartObject)
+        {
             throw new JsonException();
+        }
 
         FieldDefinition? fieldDefinition = null;
         object? value = null;
@@ -18,10 +20,14 @@ public class FieldConverter : JsonConverter<Field>
         while (reader.Read())
         {
             if (reader.TokenType == JsonTokenType.EndObject)
+            {
                 break;
+            }
 
             if (reader.TokenType != JsonTokenType.PropertyName)
+            {
                 throw new JsonException();
+            }
 
             string propertyName = reader.GetString()!;
             reader.Read();
@@ -33,7 +39,9 @@ public class FieldConverter : JsonConverter<Field>
                     break;
                 case nameof(Field.Value):
                     if (fieldDefinition == null)
+                    {
                         throw new JsonException("FieldDefinition must be read before Value");
+                    }
 
                     var fieldType = fieldDefinition.Type ?? throw new InvalidOperationException("FieldType must be set");
 
@@ -53,7 +61,9 @@ public class FieldConverter : JsonConverter<Field>
         }
 
         if (fieldDefinition == null)
+        {
             throw new JsonException("FieldDefinition is required");
+        }
 
         return new Field(fieldDefinition, value);
     }

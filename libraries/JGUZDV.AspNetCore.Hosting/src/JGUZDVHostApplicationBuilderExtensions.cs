@@ -1,4 +1,4 @@
-﻿using Duende.AccessTokenManagement.OpenIdConnect;
+using Duende.AccessTokenManagement.OpenIdConnect;
 
 using JGUZDV.AspNetCore.Hosting.Components;
 using JGUZDV.AspNetCore.Hosting.Extensions;
@@ -641,8 +641,9 @@ public static class JGUZDVHostApplicationBuilderExtensions
                 var scopes = oidcConfig.GetSection(nameof(opt.Scope)).Get<string[]>() ?? [];
 
                 foreach (var scope in scopes)
+                {
                     opt.Scope.Add(scope);
-
+                }
             })
             .AddCookie(opt =>
             {

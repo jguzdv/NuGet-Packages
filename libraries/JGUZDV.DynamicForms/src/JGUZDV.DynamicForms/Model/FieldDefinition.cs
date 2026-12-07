@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 
 using JGUZDV.DynamicForms.Model.Constraints;
@@ -110,11 +110,15 @@ public class FieldDefinition : IValidatableObject
         foreach (var lang in service?.GetSupportedCultures() ?? new())
         {
             if (string.IsNullOrWhiteSpace(Description[lang]))
+            {
                 errors.Add(new ValidationResult(SL[$"{nameof(FieldDefinition)}.{nameof(Description)}", lang], new string[] { nameof(Description) }));
+            }
         }
 
         if (SortKey < 0)
+        {
             errors = errors.Append(new ValidationResult(SL[$"{nameof(FieldDefinition)}.{nameof(SortKey)}"], new string[] { nameof(SortKey) })).ToList();
+        }
 
         if (!Identifier.IsValid)
         {
@@ -122,7 +126,9 @@ public class FieldDefinition : IValidatableObject
         }
 
         if (null == Type)
+        {
             errors.Add(new ValidationResult(SL[$"{nameof(FieldDefinition)}.{nameof(Type)}"], new string[] { nameof(Type) }));
+        }
 
         return errors;
     }

@@ -1,4 +1,4 @@
-﻿namespace System.Linq;
+namespace System.Linq;
 
 public static class HierarchyDescendingEnumerableExtensions
 {
@@ -37,7 +37,9 @@ public static class HierarchyDescendingEnumerableExtensions
     {
         var result = new List<TSource>();
         if (includeStartNode)
+        {
             yield return startNode;
+        }
 
         var queue = new Queue<TSource>();
         EnqueueChildren(queue, startNode, childrenSelector);
@@ -53,7 +55,9 @@ public static class HierarchyDescendingEnumerableExtensions
         static void EnqueueChildren(Queue<TSource> queue, TSource node, Func<TSource, IEnumerable<TSource>?> childrenSelector)
         {
             foreach (var child in node.Children(childrenSelector))
+            {
                 queue.Enqueue(child);
+            }
         }
     }
 
@@ -65,11 +69,15 @@ public static class HierarchyDescendingEnumerableExtensions
     {
         var result = Enumerable.Empty<TSource>();
         if (includeStartNode)
+        {
             yield return startNode;
+        }
 
         var children = childrenSelector(startNode);
         if (children == null)
+        {
             yield break;
+        }
 
         foreach (var child in children)
         {

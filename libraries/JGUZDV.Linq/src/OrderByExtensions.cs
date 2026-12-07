@@ -1,4 +1,4 @@
-﻿namespace System.Linq;
+namespace System.Linq;
 
 public static class OrderByExtensions
 {
@@ -9,9 +9,13 @@ public static class OrderByExtensions
     )
     {
         if (direction == OrderDirection.Ascending)
+        {
             return source.OrderBy(keySelector);
+        }
         else
+        {
             return source.OrderByDescending(keySelector);
+        }
     }
 
     public static IOrderedEnumerable<TSource> ThenBy<TSource, TKey>(
@@ -21,9 +25,13 @@ public static class OrderByExtensions
     )
     {
         if (direction == OrderDirection.Ascending)
+        {
             return source.ThenBy(keySelector);
+        }
         else
+        {
             return source.ThenByDescending(keySelector);
+        }
     }
 
     public static OrderDirection Toggle(this OrderDirection s)

@@ -1,33 +1,32 @@
-﻿using JGUZDV.Extensions.Authorization;
+using JGUZDV.Extensions.Authorization;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.FeatureManagement;
 
-namespace JGUZDV.WebApiHost.FeatureManagement
+namespace JGUZDV.WebApiHost.FeatureManagement;
+
+[FilterAlias(nameof(ClaimRequirement))]
+internal class ClaimRequirementFeatureFilter : IFeatureFilter
 {
-    [FilterAlias(nameof(ClaimRequirement))]
-    internal class ClaimRequirementFeatureFilter : IFeatureFilter
+    private readonly IHttpContextAccessor _httpContextAccessor;
+
+    public ClaimRequirementFeatureFilter(IHttpContextAccessor httpContextAccessor)
     {
-        private readonly IHttpContextAccessor _httpContextAccessor;
+        _httpContextAccessor = httpContextAccessor;
+    }
 
-        public ClaimRequirementFeatureFilter(IHttpContextAccessor httpContextAccessor)
+    public Task<bool> EvaluateAsync(FeatureFilterEvaluationContext context)
+    {
+        var user = _httpContextAccessor.HttpContext?.User;
+        if(user == null)
         {
-            _httpContextAccessor = httpContextAccessor;
+            return Task.FromResult(false);
         }
 
-        public Task<bool> EvaluateAsync(FeatureFilterEvaluationContext context)
-        {
-            var user = _httpContextAccessor.HttpContext?.User;
-            if(user == null)
-            {
-                return Task.FromResult(false);
-            }
+        var requirementOptions = new ClaimRequirementOptions();
+        context.Parameters.Bind(requirementOptions);
 
-            var requirementOptions = new ClaimRequirementOptions();
-            context.Parameters.Bind(requirementOptions);
-
-            return Task.FromResult(user.SatisfiesRequirement(requirementOptions.ClaimRequirement));
-        }
+        return Task.FromResult(user.SatisfiesRequirement(requirementOptions.ClaimRequirement));
     }
 }

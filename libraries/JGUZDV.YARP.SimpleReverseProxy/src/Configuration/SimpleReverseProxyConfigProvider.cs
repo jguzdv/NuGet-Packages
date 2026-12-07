@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using Yarp.ReverseProxy.Configuration;
@@ -69,7 +69,9 @@ public class SimpleReverseProxyConfigProvider : IProxyConfigProvider
             };
 
             if (!string.IsNullOrWhiteSpace(proxy.PathPrefix))
+            {
                 route = route.WithTransformPathRemovePrefix(proxy.PathPrefix);
+            }
 
             routes.Add(route);
             clusters.Add(cluster);

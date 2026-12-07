@@ -1,7 +1,6 @@
-﻿using System.Collections.Immutable;
+using System.Collections.Immutable;
 using System.Composition;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 
 using Microsoft.CodeAnalysis;
@@ -50,7 +49,7 @@ namespace JGUZDV.CQRS.Analyzer.CodeFix
             context.RegisterCodeFix(
                 CodeAction.Create(
                     title: CodeFixResources.Title,
-                    createChangedDocument: c => UpdateQueryDefinition(context.Document, node, c),
+                    createChangedDocument: c => UpdateQueryDefinition(context.Document, node),
                     equivalenceKey: nameof(CodeFixResources.Title)),
                 diagnostic);
         }
@@ -62,7 +61,7 @@ namespace JGUZDV.CQRS.Analyzer.CodeFix
         /// <param name="node">The syntax node of the record to be changed.</param>
         /// <param name="c">Cancellation token.</param>
         /// <returns></returns>
-        private async Task<Document> UpdateQueryDefinition(Document document, RecordDeclarationSyntax node, CancellationToken c)
+        private async Task<Document> UpdateQueryDefinition(Document document, RecordDeclarationSyntax node)
         {
             var root = await document.GetSyntaxRootAsync();
 

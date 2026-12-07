@@ -16,17 +16,25 @@ internal class JGUDataProtectionConfiguration : IValidatableObject
     public IEnumerable<ValidationResult> Validate(ValidationContext? validationContext)
     {
         if (string.IsNullOrWhiteSpace(Persistence?.FileSystem?.Path))
+        {
             yield return new ValidationResult("Persistence:FileSystem:Path must be set", new[] { nameof(Persistence.FileSystem) });
+        }
 
         if (UseProtection && Protection == null)
+        {
             yield return new ValidationResult("Protection must be set", new[] { nameof(UseProtection), nameof(Protection) });
+        }
 
         if (UseProtection && Protection?.UseCertificate == true)
         {
             if (Protection.Certificate == null)
+            {
                 yield return new ValidationResult("Protection:Certificate must be set", new[] { nameof(Protection.Certificate) });
+            }
             else if (string.IsNullOrWhiteSpace(Protection.Certificate.Thumbprint) && string.IsNullOrWhiteSpace(Protection.Certificate.FileName))
+            {
                 yield return new ValidationResult("Protection:Certificate:Filename or Protection:Certificate:Thumbprint must be set", new[] { nameof(Protection.Certificate.FileName), nameof(Protection.Certificate.Thumbprint) });
+            }
         }
     }
 }

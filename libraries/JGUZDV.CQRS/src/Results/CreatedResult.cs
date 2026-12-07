@@ -1,14 +1,13 @@
-namespace JGUZDV.CQRS
+namespace JGUZDV.CQRS;
+
+public class CreatedResult : SuccessResult { }
+
+public class CreatedResult<T> : CreatedResult
 {
-    public class CreatedResult : SuccessResult { }
-
-    public class CreatedResult<T> : CreatedResult
+    internal CreatedResult(T value) : base()
     {
-        internal CreatedResult(T value) : base()
-        {
-            Value = value;
-        }
-
-        public T Value { get; }
+        Value = value;
     }
+
+    public T Value { get; }
 }

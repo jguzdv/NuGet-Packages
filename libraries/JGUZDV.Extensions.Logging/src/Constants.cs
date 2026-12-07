@@ -1,18 +1,17 @@
-﻿namespace JGUZDV.Extensions.Logging
+namespace JGUZDV.Extensions.Logging;
+
+/// <summary>
+/// Constants used by the logging extensions.
+/// </summary>
+public class Constants
 {
     /// <summary>
-    /// Constants used by the logging extensions.
+    /// The default section name for logging configuration.
     /// </summary>
-    public class Constants
-    {
-        /// <summary>
-        /// The default section name for logging configuration.
-        /// </summary>
-        public const string DefaultSectionName = "Logging";
+    public const string DefaultSectionName = "Logging";
 
-        /// <summary>
-        /// The default event log source.
-        /// </summary>
-        public const string DefaultEventLogSource = ".NET Runtime";
-    }
+    /// <summary>
+    /// The default event log source.
+    /// </summary>
+    public const string DefaultEventLogSource = ".NET Runtime";
 }

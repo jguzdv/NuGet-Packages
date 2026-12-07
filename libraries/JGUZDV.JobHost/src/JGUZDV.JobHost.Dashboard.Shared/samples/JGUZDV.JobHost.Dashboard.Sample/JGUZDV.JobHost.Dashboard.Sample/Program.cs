@@ -28,7 +28,9 @@ using (var scope = app.Services.CreateScope())
     context.Database.EnsureDeleted();
     context.Database.EnsureCreated();
     if(!context.Hosts.Any())
+    {
         SeedData.AddSeedData(context);
+    }
 }
 
 // Configure the HTTP request pipeline.

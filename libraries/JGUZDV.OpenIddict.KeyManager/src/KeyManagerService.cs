@@ -1,4 +1,4 @@
-﻿using JGUZDV.OpenIddict.KeyManager.Configuration;
+using JGUZDV.OpenIddict.KeyManager.Configuration;
 using JGUZDV.OpenIddict.KeyManager.Model;
 
 using Microsoft.Extensions.Configuration;
@@ -117,7 +117,9 @@ public class KeyManagerService : IHostedService
 
             var nextKey = await CreateNextKeyIfMissing(keyInfos, keyUsage, maxNotAfter, ct);
             if (nextKey != null)
+            {
                 keyInfos.Add(nextKey);
+            }
         }
 
         async Task<KeyInfo?> CreateNextKeyIfMissing(IEnumerable<KeyInfo> securityKeys, KeyUsage usage,

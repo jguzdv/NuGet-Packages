@@ -1,4 +1,4 @@
-﻿using System.DirectoryServices;
+using System.DirectoryServices;
 using System.Runtime.Versioning;
 using System.Security.Principal;
 using System.Text.RegularExpressions;
@@ -23,10 +23,14 @@ public partial class UserEntryHelper
         var hasServer = !string.IsNullOrWhiteSpace(ldapServer);
 
         if (!hasServer && string.IsNullOrWhiteSpace(pathOrBind))
+        {
             throw new ArgumentException("Both parameters (ldapServer, pathOrBind) are null or empty");
+        }
 
         if (!hasServer)
+        {
             return $"LDAP://{pathOrBind}";
+        }
 
         return $"LDAP://{ldapServer}/{pathOrBind}";
     }
@@ -88,7 +92,9 @@ public partial class UserEntryHelper
 
         var searchResult = searcher.FindOne();
         if (searchResult == null)
+        {
             return null;
+        }
 
         var byteGuid = searchResult.Properties["objectGuid"].OfType<byte[]>().First();
 

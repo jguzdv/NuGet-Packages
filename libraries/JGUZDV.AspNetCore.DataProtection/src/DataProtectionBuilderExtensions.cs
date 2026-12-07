@@ -1,11 +1,10 @@
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Hosting;
-
 using System.ComponentModel.DataAnnotations;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
+
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 
 namespace JGUZDV.AspNetCore.DataProtection;
 
@@ -24,17 +23,23 @@ public static class DataProtectionBuilderExtensions
 
         var validation = config.Validate(null);
         if (validation.Any())
+        {
             throw new ValidationException(validation.First(), null, null);
+        }
 
         builder.SetApplicationName(config.ApplicationDiscriminator ?? environment.ApplicationName);
 
         if(config.DisableAutomaticKeyGeneration)
+        {
             builder.DisableAutomaticKeyGeneration();
+        }
 
         PersistKeys(builder, config, environment);
 
         if (config.UseProtection)
+        {
             ProtectKeys(builder, config);
+        }
 
         return builder;
     }

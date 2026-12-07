@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 using JGUZDV.DynamicForms.Model.Constraints;
@@ -13,17 +13,23 @@ public class RangeConstraintConverter : JsonConverter<RangeConstraint>
     public override RangeConstraint Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType != JsonTokenType.StartObject)
+        {
             throw new JsonException();
+        }
 
         var rangeConstraint = new RangeConstraint();
 
         while (reader.Read())
         {
             if (reader.TokenType == JsonTokenType.EndObject)
+            {
                 return rangeConstraint;
+            }
 
             if (reader.TokenType != JsonTokenType.PropertyName)
+            {
                 throw new JsonException();
+            }
 
             string propertyName = reader.GetString()!;
             reader.Read();

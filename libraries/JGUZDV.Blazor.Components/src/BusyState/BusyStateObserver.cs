@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components;
 
 namespace JGUZDV.Blazor.Components;
 
@@ -58,13 +58,19 @@ public class BusyStateObserver
         BusyState nextBusyState = BusyState.Unknown;
 
         if (busyStates.Any(x => x == BusyState.Busy))
+        {
             nextBusyState = BusyState.Busy;
+        }
         else if (busyStates.All(x => x == BusyState.Finished))
+        {
             nextBusyState = BusyState.Finished;
+        }
         else if (busyStates.Any(x => x == BusyState.Failed))
+        {
             nextBusyState = BusyState.Failed;
+        }
 
-        if(_busyState != nextBusyState)
+        if (_busyState != nextBusyState)
         {
             _busyState = nextBusyState;
             BusyStateChanged.InvokeAsync(_busyState);

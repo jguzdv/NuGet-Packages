@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 using JGUZDV.DynamicForms.Resources;
 using JGUZDV.L10n;
@@ -39,9 +39,15 @@ public class ChoiceOption : IValidatableObject
 
         foreach (var lang in service?.GetSupportedCultures() ?? new())
         {
-            if (string.IsNullOrWhiteSpace(Name[lang])) yield return new ValidationResult(SL[$"{nameof(ChoiceOption)}.{nameof(Name)}", lang], new string[] { nameof(Name) });
+            if (string.IsNullOrWhiteSpace(Name[lang]))
+            {
+                yield return new ValidationResult(SL[$"{nameof(ChoiceOption)}.{nameof(Name)}", lang], new string[] { nameof(Name) });
+            }
         }
 
-        if (string.IsNullOrWhiteSpace(Value)) yield return new ValidationResult(SL[$"{nameof(ChoiceOption)}.{nameof(Value)}"], new string[] { nameof(Value) });
+        if (string.IsNullOrWhiteSpace(Value))
+        {
+            yield return new ValidationResult(SL[$"{nameof(ChoiceOption)}.{nameof(Value)}"], new string[] { nameof(Value) });
+        }
     }
 }
