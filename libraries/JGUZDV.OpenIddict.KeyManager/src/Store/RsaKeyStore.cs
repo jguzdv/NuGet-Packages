@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 using JGUZDV.OpenIddict.KeyManager.Configuration;
@@ -30,7 +30,7 @@ namespace JGUZDV.OpenIddict.KeyManager.Store
         }
 
 
-        protected override sealed KeyInfo ConvertFromUnprotectedBytes(byte[] unprotectedBytes, string filepath, KeyUsage keyUsage)
+        protected sealed override KeyInfo ConvertFromUnprotectedBytes(byte[] unprotectedBytes, string filepath, KeyUsage keyUsage)
         {
             var serializedKey = JsonSerializer.Deserialize<SerializedKey>(unprotectedBytes, _jsonOptions);
 
@@ -42,7 +42,7 @@ namespace JGUZDV.OpenIddict.KeyManager.Store
         }
 
 
-        protected override sealed byte[] ConvertToUnprotectedBytes(KeyInfo keyInfo)
+        protected sealed override byte[] ConvertToUnprotectedBytes(KeyInfo keyInfo)
         {
             if (keyInfo.SecurityKey is not RsaSecurityKey rsaSecurityKey)
             {
