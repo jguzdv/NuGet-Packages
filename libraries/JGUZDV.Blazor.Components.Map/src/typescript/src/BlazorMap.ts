@@ -264,7 +264,7 @@ class BlazorMap {
     public invokeMethodAsync = async (methodName: string, args: any[]) => {
         await this._isInitialized;
         let map: GlMap = this.getMap();
-        map[methodName](...args);
+        await map[methodName](...args);
     }
 
     public Dispose = async () => {
