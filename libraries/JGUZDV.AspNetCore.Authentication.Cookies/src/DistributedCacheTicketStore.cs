@@ -53,6 +53,11 @@ public class DistributedCacheTicketStore : ITicketStore
         await _distributedCache.SetStringAsync(key, protectedData, entryOptions);
     }
 
+    /// <summary>
+    /// Retrieves and unprotects an authentication ticket from the distributed cache.
+    /// </summary>
+    /// <param name="key">The key of the cached authentication ticket.</param>
+    /// <returns>The authentication ticket, or <c>null</c> if no value is stored for the key.</returns>
     public async Task<AuthenticationTicket?> RetrieveAsync(string key)
     {
         var protectedData = await _distributedCache.GetStringAsync(key);
@@ -64,6 +69,11 @@ public class DistributedCacheTicketStore : ITicketStore
         return _ticketDataFormat.Unprotect(protectedData);
     }
 
+    /// <summary>
+    /// Stores the authentication ticket using a newly generated key.
+    /// </summary>
+    /// <param name="ticket">The authentication ticket to store.</param>
+    /// <returns>The key assigned to the stored ticket.</returns>
     public async Task<string> StoreAsync(AuthenticationTicket ticket)
     {
         var key = $"{_keyPrefix}:{Guid.NewGuid()}";

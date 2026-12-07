@@ -1,8 +1,4 @@
-﻿using System.Diagnostics.Metrics;
-
-using JGUZDV.Extensions.OpenTelemetry;
-
-using Microsoft.Extensions.Options;
+using System.Diagnostics.Metrics;
 
 namespace JGUZDV.JobHost.Sample
 {

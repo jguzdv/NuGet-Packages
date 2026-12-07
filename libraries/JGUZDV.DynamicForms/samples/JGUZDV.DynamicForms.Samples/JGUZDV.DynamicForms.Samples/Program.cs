@@ -1,18 +1,13 @@
 using System.ComponentModel.DataAnnotations;
-using System.Text.Json;
 
-using JGUZDV.Blazor.Components;
-using JGUZDV.DynamicForms;
 using JGUZDV.DynamicForms.Extensions;
 using JGUZDV.DynamicForms.Model;
 using JGUZDV.DynamicForms.Samples.Client.Model;
 using JGUZDV.DynamicForms.Samples.Components;
 using JGUZDV.DynamicForms.Samples.DataAccess;
-using JGUZDV.DynamicForms.Serialization;
 using JGUZDV.L10n;
 
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 

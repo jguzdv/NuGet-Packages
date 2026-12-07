@@ -1,5 +1,3 @@
-﻿using Microsoft.IdentityModel.Tokens;
-
 namespace JGUZDV.OpenIddict.KeyManager.Model
 {
     public class KeyContainer

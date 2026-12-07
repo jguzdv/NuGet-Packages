@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace System.Linq;
 
 public static class HierarchyAscendingEnumerableExtensions

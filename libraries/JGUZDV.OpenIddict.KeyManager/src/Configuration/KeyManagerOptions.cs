@@ -1,6 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
-using System.Security;
 
 namespace JGUZDV.OpenIddict.KeyManager.Configuration;
 

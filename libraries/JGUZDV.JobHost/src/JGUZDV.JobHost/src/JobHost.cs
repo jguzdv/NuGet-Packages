@@ -1,5 +1,3 @@
-using System.Reflection.PortableExecutable;
-
 using JGUZDV.Extensions.OpenTelemetry;
 using JGUZDV.JobHost.Shared;
 
@@ -7,7 +5,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 
 using Quartz;
 

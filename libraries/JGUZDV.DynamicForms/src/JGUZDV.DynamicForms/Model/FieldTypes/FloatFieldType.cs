@@ -1,5 +1,3 @@
-﻿using System.Text.Json.Serialization;
-
 using JGUZDV.DynamicForms.Model.Constraints;
 using JGUZDV.L10n;
 

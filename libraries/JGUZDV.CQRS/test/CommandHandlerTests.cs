@@ -1,6 +1,3 @@
-﻿using JGUZDV.CQRS.Commands;
-using Xunit;
-
 namespace JGUZDV.CQRS.Tests
 {
     public class CommandHandlerTests

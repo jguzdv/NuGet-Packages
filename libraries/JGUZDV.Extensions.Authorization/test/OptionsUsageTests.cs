@@ -1,7 +1,6 @@
-﻿using System.Text;
+using System.Text;
 
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Options;
 
 namespace JGUZDV.Extensions.Authorization.Tests
 {

@@ -4,7 +4,6 @@ using Duende.AccessTokenManagement.OpenIdConnect;
 
 using JGUZDV.YARP.SimpleReverseProxy.Configuration;
 
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Routing;

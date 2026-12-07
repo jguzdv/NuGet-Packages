@@ -1,6 +1,4 @@
-﻿using JGUZDV.OpenIddict.KeyManager.Model;
-
-using Microsoft.IdentityModel.Tokens;
+using JGUZDV.OpenIddict.KeyManager.Model;
 
 namespace JGUZDV.OpenIddict.KeyManager
 {

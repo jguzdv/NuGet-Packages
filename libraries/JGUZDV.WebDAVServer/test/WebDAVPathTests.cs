@@ -2,7 +2,6 @@ using System.Net;
 
 using JGUZDV.WebDAVServer.AspNetCore;
 using JGUZDV.WebDAVServer.AspNetCore.Endpoints;
-using JGUZDV.WebDAVServer.FileProviders;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;

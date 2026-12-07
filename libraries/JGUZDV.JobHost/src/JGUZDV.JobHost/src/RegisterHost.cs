@@ -1,5 +1,3 @@
-﻿using System.Runtime.CompilerServices;
-
 using JGUZDV.JobHost.Shared;
 
 using Microsoft.Extensions.Hosting;
