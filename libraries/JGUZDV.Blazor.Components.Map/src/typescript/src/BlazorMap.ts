@@ -261,10 +261,15 @@ class BlazorMap {
         map.fitBounds(bounds);
     }
 
-    public invokeMethodAsync = async (methodName: string, args: any[]) => {
+    public invokeAsync = async (methodName: string, args: unknown[]): Promise<unknown> => {
         await this._isInitialized;
-        let map: GlMap = this.getMap();
-        await map[methodName](...args);
+        const map = this.getMap() 
+
+        return map[methodName](...args);
+    }
+
+    public invokeVoidAsync = async (methodName: string, args: unknown[]): Promise<void> => {
+        await this.invokeAsync(methodName, args);
     }
 
     public Dispose = async () => {
