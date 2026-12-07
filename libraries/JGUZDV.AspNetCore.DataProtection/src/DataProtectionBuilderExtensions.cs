@@ -24,17 +24,23 @@ public static class DataProtectionBuilderExtensions
 
         var validation = config.Validate(null);
         if (validation.Any())
+        {
             throw new ValidationException(validation.First(), null, null);
+        }
 
         builder.SetApplicationName(config.ApplicationDiscriminator ?? environment.ApplicationName);
 
         if(config.DisableAutomaticKeyGeneration)
+        {
             builder.DisableAutomaticKeyGeneration();
+        }
 
         PersistKeys(builder, config, environment);
 
         if (config.UseProtection)
+        {
             ProtectKeys(builder, config);
+        }
 
         return builder;
     }

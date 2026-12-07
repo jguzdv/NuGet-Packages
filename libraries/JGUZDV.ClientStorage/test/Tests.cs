@@ -85,7 +85,10 @@ namespace JGUZDV.ClientStorage.Tests
                 LoadFunc = (ct) =>
                 {
                     if (isOnline)
+                    {
                         return Task.FromResult("testValue");
+                    }
+
                     throw new InvalidOperationException();
                 },
                 UsesBackgroundRefresh = false,

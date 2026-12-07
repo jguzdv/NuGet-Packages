@@ -68,7 +68,9 @@ public sealed class FileLoggingTests : IDisposable
     public void Dispose()
     {
         if (Directory.Exists(_temporaryDirectory))
+        {
             Directory.Delete(_temporaryDirectory, recursive: true);
+        }
     }
 
     private static string EscapeJson(string value)

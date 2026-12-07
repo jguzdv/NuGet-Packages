@@ -1,4 +1,4 @@
-﻿namespace JGUZDV.Blazor.Components.Util
+namespace JGUZDV.Blazor.Components.Util
 {
     /// <summary>
     /// This povides a way to delay the execution of an action or function by a specified time span.
@@ -51,13 +51,17 @@
         public async Task ExecuteDelayed(Action<CancellationToken> action)
         {
             if (_cancelOnExecute)
+            {
                 Cancel();
+            }
 
             var ct = _tokenSource.Token;
 
             await Task.Delay(_executionDelay, ct);
             if (ct.IsCancellationRequested)
+            {
                 return;
+            }
 
             action.Invoke(ct);
         }
@@ -68,7 +72,9 @@
         public async Task<TResult> ExecuteDelayed<TResult>(Func<CancellationToken, Task<TResult>> action, Func<TResult>? resultIfCancelled)
         {
             if (_cancelOnExecute)
+            {
                 Cancel();
+            }
 
             var ct = _tokenSource.Token;
 
@@ -76,7 +82,9 @@
             if (ct.IsCancellationRequested)
             {
                 if (resultIfCancelled is null)
+                {
                     ct.ThrowIfCancellationRequested();
+                }
 
                 return resultIfCancelled!();
             }

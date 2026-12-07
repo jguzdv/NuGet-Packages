@@ -90,7 +90,11 @@ public class WebDAVEntityTagTests
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) onDispose();
+            if (disposing)
+            {
+                onDispose();
+            }
+
             base.Dispose(disposing);
         }
     }

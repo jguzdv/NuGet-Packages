@@ -1,4 +1,4 @@
-﻿using System.Reflection.PortableExecutable;
+using System.Reflection.PortableExecutable;
 
 using JGUZDV.Extensions.OpenTelemetry;
 using JGUZDV.JobHost.Shared;
@@ -39,7 +39,9 @@ namespace JGUZDV.JobHost
             var disableJobSelection = builder.Configuration.GetValue<bool?>($"{Constants.DefaultConfigSection}:DisableDevelopmentJobSelection") ?? false;
             var isDevelopmentEnv = builder.Environment.IsDevelopment();
             if (isDevelopmentEnv && !disableJobSelection)
+            {
                 builder.Services.AddHostedService<JobHostDebugService>();
+            }
 
             if (!isDevelopmentEnv)
             {

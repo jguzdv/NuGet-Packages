@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -176,10 +176,12 @@ public class Field : IValidatableObject, IDisposable, IAsyncDisposable
         if (FieldDefinition.IsList)
         {
             if (Values == null)
+            {
                 return new List<ValidationResult>
                 {
                     new("Value can not be null", [nameof(Value)])
                 };
+            }
 
             val = Values.OfType<object>().ToList()!;
         }

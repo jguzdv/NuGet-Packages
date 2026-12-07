@@ -221,7 +221,10 @@ public class WebDAVReadHandlerTests
         Assert.Equal(body, Encoding.UTF8.GetString(output.ToArray()));
         Assert.Same(originalHeaders, context.Request.Headers);
         Assert.Equal("ignored", context.Request.Headers[name].ToString());
-        if (status == 206) Assert.Equal("bytes 0-1/9", context.Response.Headers.ContentRange.ToString());
+        if (status == 206)
+        {
+            Assert.Equal("bytes 0-1/9", context.Response.Headers.ContentRange.ToString());
+        }
     }
 
     [Theory]

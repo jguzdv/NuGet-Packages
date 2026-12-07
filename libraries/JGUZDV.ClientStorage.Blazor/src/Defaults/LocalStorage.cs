@@ -1,4 +1,4 @@
-﻿using Microsoft.JSInterop;
+using Microsoft.JSInterop;
 
 namespace JGUZDV.ClientStorage.Defaults;
 
@@ -35,13 +35,17 @@ public class LocalStorage : IKeyValueStorage
         var value = await _JSRuntime.InvokeAsync<string>("localStorage.getItem", key);
 
         if (value == null)
+        {
             return null;
+        }
 
         try
         {
             var entry = System.Text.Json.JsonSerializer.Deserialize<CacheEntry<T>>(value);
             if (entry == null)
+            {
                 return null;
+            }
 
             if (entry.ExpiresAt.HasValue && DateTimeOffset.Now > entry.ExpiresAt)
             {

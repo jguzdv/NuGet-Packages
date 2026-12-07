@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -13,10 +13,14 @@ namespace JGUZDV.Extensions.Json.Converters
         public override ClaimsPrincipal? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
             if (reader.TokenType is JsonTokenType.Null)
+            {
                 return null;
+            }
 
             if (reader.TokenType != JsonTokenType.StartObject)
+            {
                 throw new JsonException();
+            }
 
             var identities = new List<ClaimsIdentity>();
 
@@ -46,7 +50,9 @@ namespace JGUZDV.Extensions.Json.Converters
             var result = new List<ClaimsIdentity>();
 
             if (reader.TokenType != JsonTokenType.StartArray)
+            {
                 throw new JsonException();
+            }
 
             while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
             {
@@ -111,7 +117,9 @@ namespace JGUZDV.Extensions.Json.Converters
             var result = new List<Claim>();
 
             if (reader.TokenType != JsonTokenType.StartArray)
+            {
                 throw new JsonException();
+            }
 
             while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
             {

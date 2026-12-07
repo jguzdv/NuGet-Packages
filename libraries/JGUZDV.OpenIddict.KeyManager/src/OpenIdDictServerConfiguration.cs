@@ -1,4 +1,4 @@
-﻿using JGUZDV.OpenIddict.KeyManager.Model;
+using JGUZDV.OpenIddict.KeyManager.Model;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -29,12 +29,14 @@ public class OpenIdDictServerConfiguration : IConfigureOptions<OpenIddictServerO
         var utcNow = _timeProvider.GetUtcNow();
 
         foreach(var signingKey in _keyContainer.SignatureKeys.Where(x => x.NotBefore <= utcNow && x.NotAfter >= utcNow))
+        {
             AddSignatureKey(signingKey.SecurityKey);
-        
+        }
 
-        foreach(var encryptionKey in _keyContainer.EncryptionKeys.Where(x => x.NotBefore <= utcNow && x.NotAfter >= utcNow))
+        foreach (var encryptionKey in _keyContainer.EncryptionKeys.Where(x => x.NotBefore <= utcNow && x.NotAfter >= utcNow))
+        {
             AddEncryptionKey(encryptionKey.SecurityKey);
-
+        }
 
         void AddEncryptionKey(SecurityKey key)
         {

@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 using JGUZDV.DynamicForms.Resources;
 using JGUZDV.L10n;
@@ -50,7 +50,10 @@ public class InputDefinition : IValidatableObject
 
         foreach (var lang in service?.GetSupportedCultures() ?? new())
         {
-            if (string.IsNullOrWhiteSpace(Label[lang])) yield return new ValidationResult(SL[$"{nameof(InputDefinition)}.{nameof(Label)}", lang], new string[] { nameof(Label) });
+            if (string.IsNullOrWhiteSpace(Label[lang]))
+            {
+                yield return new ValidationResult(SL[$"{nameof(InputDefinition)}.{nameof(Label)}", lang], new string[] { nameof(Label) });
+            }
         }
     }
 }

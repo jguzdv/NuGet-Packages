@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using System.Text.Json.Serialization;
 
 namespace JGUZDV.Extensions.Authorization;
@@ -85,7 +85,9 @@ public sealed class ClaimValueRequirement : ClaimRequirement
     public sealed override bool Equals(ClaimRequirement? other)
     {
         if (other is not ClaimValueRequirement c)
+        {
             return false;
+        }
 
         return ClaimType.Equals(c.ClaimType) &&
             ClaimValue.Equals(c.ClaimValue) &&

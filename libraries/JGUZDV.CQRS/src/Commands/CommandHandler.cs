@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 
@@ -79,7 +79,9 @@ public abstract partial class CommandHandler<TCommand, TContext> : ICommandHandl
                 Log.AuthorizationResult(Logger, isAuthorized? LogLevel.Debug : LogLevel.Information, isAuthorized);
 
                 if (!isAuthorized)
+                {
                     return HandlerResult.NotAllowed();
+                }
 
                 if (ct.IsCancellationRequested)
                 {
@@ -180,17 +182,29 @@ public abstract partial class CommandHandler<TCommand, TContext> : ICommandHandl
 
         internal static void HandlerResult(ILogger logger, HandlerResult result) {
             if (result is GenericErrorResult ger)
+            {
                 GenericExecutionError(logger, ger.FailureCode);
+            }
             else if (result is ValidationErrorResult ver)
+            {
                 ValidationErrorResult(logger, ver);
+            }
             else if (result is ConflictResult cfr)
+            {
                 Conflict(logger, cfr.FailureCode);
+            }
             else if (result is UnauthorizedResult)
+            {
                 AuthorizationResult(logger, LogLevel.Information, false);
+            }
             else if (result is NotFoundResult)
+            {
                 NotFound(logger);
+            }
             else if (result is CanceledResult)
+            {
                 Cancelled(logger);
+            }
         }
 
 
@@ -201,7 +215,9 @@ public abstract partial class CommandHandler<TCommand, TContext> : ICommandHandl
             if (logger.IsEnabled(LogLevel.Debug))
             {
                 foreach (var v in result.ValidationErrors)
+                {
                     ValidationResultDetail(logger, string.Join(", ", v.MemberNames), v.ErrorMessage ?? "n/a");
+                }
             }
         }
     }

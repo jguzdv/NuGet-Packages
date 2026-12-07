@@ -1,4 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics.CodeAnalysis;
 
 namespace JGUZDV.CQRS.Queries
 {
@@ -7,7 +7,9 @@ namespace JGUZDV.CQRS.Queries
         public QueryResult(T value)
         {
             if (value == null)
+            {
                 throw new ArgumentNullException("Value should never be null. Use a more significant QueryResultObject");
+            }
 
             Value = value;
             HandlerResult = HandlerResult.Success();
@@ -17,7 +19,9 @@ namespace JGUZDV.CQRS.Queries
         {
             ArgumentNullException.ThrowIfNull(result, "Result cannot be null");
             if (result is SuccessResult)
+            {
                 throw new ArgumentException("A query result cannot be success only, since it's meant to return data.");
+            }
 
             HandlerResult = result;
         }

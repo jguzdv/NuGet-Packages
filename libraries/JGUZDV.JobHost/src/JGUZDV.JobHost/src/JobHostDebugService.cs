@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting;
 
 using Quartz;
 
@@ -65,7 +65,9 @@ namespace JGUZDV.JobHost
                 else
                 {
                     if (input == null)
+                    {
                         return;
+                    }
 
                     if (input.Equals("x", StringComparison.OrdinalIgnoreCase))
                     {

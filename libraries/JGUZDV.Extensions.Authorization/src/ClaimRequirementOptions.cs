@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 
 namespace JGUZDV.Extensions.Authorization;
@@ -57,12 +57,16 @@ public class ClaimRequirementOptions : IValidatableObject
         get
         {
             if (_claimRequirement != null)
+            {
                 return _claimRequirement;
+            }
 
-            if(Validate(new ValidationContext(this)).Any())
+            if (Validate(new ValidationContext(this)).Any())
+            {
                 throw new InvalidOperationException("Could not successfully validate options.");
+            }
 
-            if(Requirements != null)
+            if (Requirements != null)
             {
                 _claimRequirement = new ClaimRequirementCollection(
                     Requirements.Select(x => x.ClaimRequirement).ToList(),
@@ -91,15 +95,21 @@ public class ClaimRequirementOptions : IValidatableObject
     {
         if (Requirements != null) {
             if (ClaimType != null || ClaimValue != null)
+            {
                 yield return new ValidationResult("Cannot define both Requirements and ClaimType/ClaimValue");
+            }
 
             foreach (var validationResult in Requirements.SelectMany(x => x.Validate(validationContext)))
+            {
                 yield return validationResult;
+            }
         }
         else
         {
             if (ClaimType == null || ClaimValue == null)
+            {
                 yield return new ValidationResult("Both ClaimType and ClaimValue must be defined");
+            }
         }
     }
 }

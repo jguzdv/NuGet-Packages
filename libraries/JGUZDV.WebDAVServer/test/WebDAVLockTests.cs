@@ -176,7 +176,10 @@ public class WebDAVLockTests
     [Fact]
     public async Task ImpersonatedMountSharesPhysicalLockIdentity()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
 
         await using var host = await LockHost.StartAsync();
         using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
@@ -334,7 +337,10 @@ public class WebDAVLockTests
         }
         finally
         {
-            foreach (var response in responses) response.Dispose();
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
         }
     }
 
@@ -374,12 +380,36 @@ public class WebDAVLockTests
         string? condition = null, string? depth = null, string? timeout = null, string? lockToken = null, string? destination = null)
     {
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
-        if (body is not null) request.Content = new StringContent(body, Encoding.UTF8, method == "PUT" ? "text/plain" : "application/xml");
-        if (condition is not null) request.Headers.TryAddWithoutValidation("If", condition);
-        if (depth is not null) request.Headers.Add("Depth", depth);
-        if (timeout is not null) request.Headers.Add("Timeout", timeout);
-        if (lockToken is not null) request.Headers.Add("Lock-Token", "<" + lockToken + ">");
-        if (destination is not null) request.Headers.Add("Destination", new Uri(client.BaseAddress!, destination).AbsoluteUri);
+        if (body is not null)
+        {
+            request.Content = new StringContent(body, Encoding.UTF8, method == "PUT" ? "text/plain" : "application/xml");
+        }
+
+        if (condition is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If", condition);
+        }
+
+        if (depth is not null)
+        {
+            request.Headers.Add("Depth", depth);
+        }
+
+        if (timeout is not null)
+        {
+            request.Headers.Add("Timeout", timeout);
+        }
+
+        if (lockToken is not null)
+        {
+            request.Headers.Add("Lock-Token", "<" + lockToken + ">");
+        }
+
+        if (destination is not null)
+        {
+            request.Headers.Add("Destination", new Uri(client.BaseAddress!, destination).AbsoluteUri);
+        }
+
         return await client.SendAsync(request, Cancellation);
     }
 
@@ -486,7 +516,11 @@ public class WebDAVLockTests
 
         public async ValueTask DisposeAsync()
         {
-            foreach (var server in _servers) await server.DisposeAsync();
+            foreach (var server in _servers)
+            {
+                await server.DisposeAsync();
+            }
+
             Directory.Delete(Root, recursive: true);
         }
     }

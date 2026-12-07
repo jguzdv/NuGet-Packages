@@ -1,4 +1,4 @@
-﻿using JGUZDV.CQRS.Commands;
+using JGUZDV.CQRS.Commands;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging;
 using System.ComponentModel.DataAnnotations;
@@ -80,7 +80,9 @@ namespace JGUZDV.CQRS.Tests
             command.TraceMethod();
 
             if (command.CanBeExecuted)
+            {
                 return Task.FromResult(command.Result);
+            }
 
             throw new InvalidOperationException("Can't execute");
         }

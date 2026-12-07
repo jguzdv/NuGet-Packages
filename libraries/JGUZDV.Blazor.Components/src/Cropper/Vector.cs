@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace JGUZDV.Blazor.Components.Cropper;
 
@@ -12,9 +12,14 @@ public record Vector(double X, double Y)
     internal static Vector FromEvent(EventArgs e)
     {
         if (e is MouseEventArgs m)
+        {
             return new Vector(m.ClientX, m.ClientY);
+        }
+
         if (e is TouchEventArgs t)
+        {
             return new Vector(t.TargetTouches[0].ClientX, t.TargetTouches[0].ClientY);
+        }
 
         throw new InvalidOperationException($"e needs to be MouseEventArgs or TouchEventArgs");
     }

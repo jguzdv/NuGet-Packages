@@ -1,4 +1,4 @@
-﻿using Karambolo.Extensions.Logging.File;
+using Karambolo.Extensions.Logging.File;
 
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.FileProviders.Internal;
@@ -53,7 +53,9 @@ namespace JGUZDV.Extensions.Logging
         {
             string dirPath = Path.GetDirectoryName(fileInfo.PhysicalPath)!;
             if (Directory.Exists(dirPath))
+            {
                 return Task.FromResult(false);
+            }
 
             Directory.CreateDirectory(dirPath);
             return Task.FromResult(true);

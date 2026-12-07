@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Localization;
 
 using AspNetCoreMvc = Microsoft.AspNetCore.Mvc;
 
@@ -32,9 +32,13 @@ public static class HandlerResultExtensions
     private static AspNetCoreMvc.ActionResult Generic(HandlerResult r)
     {
         if (r.IsSuccess)
+        {
             return new AspNetCoreMvc.OkResult();
+        }
         else
+        {
             return new AspNetCoreMvc.StatusCodeResult(500);
+        }
     }
 
 
@@ -53,7 +57,9 @@ public static class HandlerResultExtensions
         static List<string> GetOrCreate(Dictionary<string, List<string>> dictionary, string key)
         {
             if (dictionary.ContainsKey(key))
+            {
                 return dictionary[key];
+            }
 
             return dictionary[key] = new();
         }
@@ -62,7 +68,9 @@ public static class HandlerResultExtensions
         foreach (var validationError in r.ValidationErrors)
         {
             if (string.IsNullOrWhiteSpace(validationError.ErrorMessage))
+            {
                 continue;
+            }
 
             var members = validationError.MemberNames.Any()
                 ? validationError.MemberNames
@@ -73,9 +81,13 @@ public static class HandlerResultExtensions
             {
                 var memberErrors = GetOrCreate(errors, member);
                 if (sl != null)
+                {
                     memberErrors.Add(sl[validationError.ErrorMessage]);
+                }
                 else
+                {
                     memberErrors.Add(validationError.ErrorMessage);
+                }
             }
         }
 

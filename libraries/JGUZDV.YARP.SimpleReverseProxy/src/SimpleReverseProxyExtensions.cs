@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Headers;
+using System.Net.Http.Headers;
 
 using Duende.AccessTokenManagement.OpenIdConnect;
 
@@ -29,14 +29,19 @@ public static class SimpleReverseProxyExtensions
         var optionBuilder = services.AddOptions<SimpleReverseProxyOptions>();
 
         if (configSectionPath != null)
+        {
             optionBuilder = optionBuilder.BindConfiguration(configSectionPath);
+        }
 
         if (configureOptions != null)
+        {
             optionBuilder = optionBuilder.Configure(configureOptions);
-
+        }
 
         if (enableAccessTokenManagement)
+        {
             services.AddOpenIdConnectAccessTokenManagement();
+        }
 
         services.AddSingleton<IProxyConfigProvider, SimpleReverseProxyConfigProvider>();
         services.AddReverseProxy()
@@ -49,10 +54,14 @@ public static class SimpleReverseProxyExtensions
     private static void AddAccessTokenRequestTransform(TransformBuilderContext ctx)
     {
         if (ctx.Route.Metadata == null)
+        {
             return;
+        }
 
         if (!ctx.Route.Metadata.TryGetValue(nameof(SimpleProxyDefinition.UseAccessToken), out var addAT) || addAT == $"{false}")
+        {
             return;
+        }
 
         ctx.AddRequestTransform(AddBearerHeader);
     }

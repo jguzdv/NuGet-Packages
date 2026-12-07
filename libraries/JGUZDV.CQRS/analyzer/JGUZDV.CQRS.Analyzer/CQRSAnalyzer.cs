@@ -1,4 +1,4 @@
-﻿using System.Collections.Immutable;
+using System.Collections.Immutable;
 using System.Linq;
 
 using Microsoft.CodeAnalysis;
@@ -75,7 +75,9 @@ namespace JGUZDV.CQRS.Analyzer
             var recordDeclaration = context.Node as RecordDeclarationSyntax;
 
             if (recordDeclaration.BaseList == null)
+            {
                 return;
+            }
 
             if (recordDeclaration.BaseList.Types.First() is SimpleBaseTypeSyntax baseClass
                 && baseClass.Type is GenericNameSyntax name

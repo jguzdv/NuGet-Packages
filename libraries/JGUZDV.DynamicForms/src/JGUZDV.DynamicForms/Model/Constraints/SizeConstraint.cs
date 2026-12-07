@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 
@@ -58,7 +58,9 @@ public class SizeConstraint : IConstraint
         var fields = new List<string?> { (context.ObjectInstance as FieldDefinition)?.InputDefinition.Name }.Where(x => x != null).ToList();
 
         if (!(values.Count >= MinCount && values.Count <= MaxCount))
+        {
             yield return new ValidationResult("Constraint.Validation.Size", fields!);
+        }
     }
 
     /// <summary>

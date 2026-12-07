@@ -1,4 +1,4 @@
-﻿using JGUZDV.CQRS;
+using JGUZDV.CQRS;
 using JGUZDV.CQRS.Commands;
 using JGUZDV.CQRS.Queries;
 using System.Diagnostics;
@@ -111,15 +111,21 @@ namespace Microsoft.Extensions.DependencyInjection
             Predicate<ServiceDescriptor> typeMatch, params Type[] decoratorTypes)
         {
             foreach (var type in decoratorTypes)
+            {
                 services.AddScoped(type);
+            }
 
             foreach (var s in services.Where(s => s.ServiceType.IsGenericType).ToList())
             {
                 if (s.ServiceType.GetGenericTypeDefinition() != typeof(ICommandHandler<>))
+                {
                     continue;
+                }
 
                 if (!typeMatch(s))
+                {
                     continue;
+                }
 
                 var genericArguments = s.ServiceType.GetGenericArguments();
 
@@ -165,20 +171,28 @@ namespace Microsoft.Extensions.DependencyInjection
             Predicate<ServiceDescriptor> typeMatch, params Type[] decoratorTypes)
         {
             foreach (var type in decoratorTypes)
+            {
                 services.AddScoped(type);
+            }
 
             foreach (var s in services.Where(s => s.ServiceType.IsGenericType).ToList())
             {
                 if (s.ServiceType.GetGenericTypeDefinition() != typeof(IQueryHandler<>))
+                {
                     continue;
+                }
 
                 if (!typeMatch(s))
+                {
                     continue;
+                }
 
                 var genericArguments = s.ServiceType.GetGenericArguments();
 
                 foreach (var decoratorType in decoratorTypes.Select(x => x.MakeGenericType(genericArguments)))
+                {
                     services.Decorate(s.ServiceType, decoratorType);
+                }
             }
 
             return services;

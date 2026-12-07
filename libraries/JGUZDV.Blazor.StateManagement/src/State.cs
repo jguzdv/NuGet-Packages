@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Reflection;
 
 namespace JGUZDV.Blazor.StateManagement;
@@ -58,7 +58,9 @@ public class State<T> : IState<T>
         foreach (var child in _children[observable])
         {
             if (child.Value != null)
+            {
                 UnregisterProperty(child.Value);
+            }
         }
         _children.Remove(observable);
     }

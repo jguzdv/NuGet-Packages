@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 
 namespace System.Linq;
 
@@ -22,9 +22,13 @@ public static class HierarchyAscendingEnumerableExtensions
     {
         TSource? currentNode = startNode;
         if (includeStartNode)
+        {
             yield return currentNode;
+        }
 
-        while((currentNode = parentSelector(currentNode)) != null)
+        while ((currentNode = parentSelector(currentNode)) != null)
+        {
             yield return currentNode;
+        }
     }
 }

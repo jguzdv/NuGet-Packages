@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using System.Security.Claims;
 
@@ -76,7 +76,9 @@ namespace JGUZDV.CQRS.Queries
                     if (Logger.IsEnabled(LogLevel.Debug))
                     {
                         foreach (var v in validationResult)
+                        {
                             Log.ValidationResultDetail(Logger, string.Join(", ", v.MemberNames), v.ErrorMessage ?? "n/a");
+                        }
                     }
 
                     originalQuery.Result = HandlerResult.NotValid(validationResult);

@@ -34,18 +34,38 @@ public class WebDAVSidecarTests
             XNamespace custom = "urn:test";
 
             const string set = "<propertyupdate xmlns='DAV:' xmlns:t='urn:test'><set><prop><t:displayname t:attribute='value'><t:child>text</t:child></t:displayname></prop></set></propertyupdate>";
-            using (var response = await Send(client, "PROPPATCH", "/dav/readonly/folder/file.txt", set, token)) Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-            using (var response = await Send(client, "PROPPATCH", "/dav/files/missing", set, token)) Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            using (var response = await Send(client, "PROPPATCH", "/dav/readonly/folder/file.txt", set, token))
+            {
+                Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+            }
+
+            using (var response = await Send(client, "PROPPATCH", "/dav/files/missing", set, token))
+            {
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            }
+
             using (var response = await Send(client, "PROPPATCH", "/dav/files/folder/file.txt", set, token))
+            {
                 Assert.Equal((HttpStatusCode)207, response.StatusCode);
+            }
+
             Assert.True(File.Exists(Path.Combine(root, "folder", "file.txt.webdavprops")));
             using (var response = await Send(client, "PROPPATCH", "/dav/files/folder", set, token))
+            {
                 Assert.Equal((HttpStatusCode)207, response.StatusCode);
+            }
+
             Assert.True(File.Exists(Path.Combine(root, "folder", "_.webdavprops")));
             const string ordered = "<propertyupdate xmlns='DAV:' xmlns:t='urn:test'><set><prop><t:other>first</t:other></prop></set><remove><prop><t:other/></prop></remove><set><prop><t:other>last</t:other></prop></set></propertyupdate>";
-            using (var response = await Send(client, "PROPPATCH", "/dav/files/folder/file.txt", ordered, token)) Assert.Equal((HttpStatusCode)207, response.StatusCode);
+            using (var response = await Send(client, "PROPPATCH", "/dav/files/folder/file.txt", ordered, token))
+            {
+                Assert.Equal((HttpStatusCode)207, response.StatusCode);
+            }
+
             using (var response = await Send(client, "PROPFIND", "/dav/files/folder/file.txt", null, token, ("Depth", "0")))
+            {
                 Assert.Equal("last", XDocument.Parse(await response.Content.ReadAsStringAsync(token)).Descendants(custom + "other").Single().Value);
+            }
 
             using (var response = await Send(client, "PROPFIND", "/dav/files/folder/file.txt", "<propfind xmlns='DAV:' xmlns:t='urn:test'><prop><t:displayname/><displayname/></prop></propfind>", token, ("Depth", "0")))
             {
@@ -61,20 +81,48 @@ public class WebDAVSidecarTests
                 Assert.Equal(2, xml.Descendants(dav + "response").Count());
                 Assert.DoesNotContain("webdavprops", xml.ToString());
             }
-            using (var response = await client.GetAsync("/dav/files/folder/file.txt.webdavprops", token)) Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-            using (var response = await Send(client, "PUT", "/dav/files/folder/_.webdavprops", "bad", token)) Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-            using (var response = await Send(client, "COPY", "/dav/files/folder/file.txt", null, token, ("Destination", new Uri(client.BaseAddress!, "/dav/files/folder/_.webdavprops").ToString()))) Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-            using (var response = await Send(client, "COPY", "/dav/files/folder", null, token, ("Destination", new Uri(client.BaseAddress!, "/dav/files/copy").ToString()), ("Depth", "0"))) Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            using (var response = await client.GetAsync("/dav/files/folder/file.txt.webdavprops", token))
+            {
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            }
+
+            using (var response = await Send(client, "PUT", "/dav/files/folder/_.webdavprops", "bad", token))
+            {
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            }
+
+            using (var response = await Send(client, "COPY", "/dav/files/folder/file.txt", null, token, ("Destination", new Uri(client.BaseAddress!, "/dav/files/folder/_.webdavprops").ToString())))
+            {
+                Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+            }
+
+            using (var response = await Send(client, "COPY", "/dav/files/folder", null, token, ("Destination", new Uri(client.BaseAddress!, "/dav/files/copy").ToString()), ("Depth", "0")))
+            {
+                Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            }
+
             Assert.True(File.Exists(Path.Combine(root, "copy", "_.webdavprops")));
             Assert.False(File.Exists(Path.Combine(root, "copy", "file.txt")));
-            using (var response = await Send(client, "MOVE", "/dav/files/folder/file.txt", null, token, ("Destination", new Uri(client.BaseAddress!, "/dav/files/copy/moved.txt").ToString()))) Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            using (var response = await Send(client, "MOVE", "/dav/files/folder/file.txt", null, token, ("Destination", new Uri(client.BaseAddress!, "/dav/files/copy/moved.txt").ToString())))
+            {
+                Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            }
+
             Assert.False(File.Exists(Path.Combine(root, "folder", "file.txt.webdavprops")));
             Assert.True(File.Exists(Path.Combine(root, "copy", "moved.txt.webdavprops")));
-            using (var response = await Send(client, "DELETE", "/dav/files/copy", null, token)) Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            using (var response = await Send(client, "DELETE", "/dav/files/copy", null, token))
+            {
+                Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            }
+
             Assert.False(Directory.Exists(Path.Combine(root, "copy")));
 
             const string remove = "<propertyupdate xmlns='DAV:' xmlns:t='urn:test'><remove><prop><t:displayname/></prop></remove></propertyupdate>";
-            using (var response = await Send(client, "PROPPATCH", "/dav/files/folder", remove, token)) Assert.Equal((HttpStatusCode)207, response.StatusCode);
+            using (var response = await Send(client, "PROPPATCH", "/dav/files/folder", remove, token))
+            {
+                Assert.Equal((HttpStatusCode)207, response.StatusCode);
+            }
+
             Assert.False(File.Exists(Path.Combine(root, "folder", "_.webdavprops")));
         }
         finally
@@ -118,8 +166,16 @@ public class WebDAVSidecarTests
     private static async Task<HttpResponseMessage> Send(HttpClient client, string method, string path, string? body, CancellationToken token, params (string Name, string Value)[] headers)
     {
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
-        if (body is not null) request.Content = new StringContent(body, Encoding.UTF8, "application/xml");
-        foreach (var (name, value) in headers) request.Headers.TryAddWithoutValidation(name, value);
+        if (body is not null)
+        {
+            request.Content = new StringContent(body, Encoding.UTF8, "application/xml");
+        }
+
+        foreach (var (name, value) in headers)
+        {
+            request.Headers.TryAddWithoutValidation(name, value);
+        }
+
         return await client.SendAsync(request, token);
     }
 }

@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Json;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
 
@@ -38,13 +38,17 @@ namespace JGUZDV.Blazor.Components.Authentication
         {
             var options = new JsonSerializerOptions(_jsonSerializerOptions ?? JsonSerializerOptions.Default);
             if (!options.Converters.Any(x => x is ClaimsPrincipalConverter))
+            {
                 options.Converters.Add(new ClaimsPrincipalConverter());
+            }
 
             try
             {
                 var principal = await _httpClient.GetFromJsonAsync<ClaimsPrincipal>(_uri, options, ct);
                 if (principal == null)
+                {
                     return (null, null);
+                }
 
                 var expiresAt = GetExpirationOrDefault(principal);
                 return (principal, expiresAt);
