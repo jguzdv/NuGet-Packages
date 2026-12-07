@@ -89,9 +89,11 @@ public static class WebDAVEndpoints
     private static Task<IResult> MoveAsync(HttpContext context, WebDAVPath path, MoveHeaders headers, IMoveHandler handler, CancellationToken cancellationToken)
         => handler.HandleAsync(path, context.Request.Body, headers, cancellationToken);
 
-    private static Task<IResult> LockAsync(WebDAVPath path, LockInfo? body, LockHeaders headers, ILockHandler handler, CancellationToken cancellationToken)
-        => handler.HandleAsync(path, body, headers, cancellationToken);
+    private static Task<IResult> LockAsync(HttpContext context, WebDAVPath path, LockInfo? body, LockHeaders headers, CancellationToken cancellationToken)
+        => context.RequestServices.GetService<ILockHandler>()?.HandleAsync(path, body, headers, cancellationToken)
+            ?? Task.FromResult<IResult>(Results.StatusCode(StatusCodes.Status501NotImplemented));
 
-    private static Task<IResult> UnlockAsync(WebDAVPath path, UnlockHeaders headers, IUnlockHandler handler, CancellationToken cancellationToken)
-        => handler.HandleAsync(path, headers, cancellationToken);
+    private static Task<IResult> UnlockAsync(HttpContext context, WebDAVPath path, UnlockHeaders headers, CancellationToken cancellationToken)
+        => context.RequestServices.GetService<IUnlockHandler>()?.HandleAsync(path, headers, cancellationToken)
+            ?? Task.FromResult<IResult>(Results.StatusCode(StatusCodes.Status501NotImplemented));
 }
