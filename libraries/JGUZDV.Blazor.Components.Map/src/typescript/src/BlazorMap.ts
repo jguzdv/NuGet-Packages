@@ -261,7 +261,7 @@ class BlazorMap {
         map.fitBounds(bounds);
     }
 
-    public invokeMethodAsync = async (methodName: string, ...args: any[]) => {
+    public invokeMethodAsync = async (methodName: string, args: any[]) => {
         await this._isInitialized;
         let map: GlMap = this.getMap();
         map[methodName](...args);
