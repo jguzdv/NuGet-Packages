@@ -1,4 +1,4 @@
-﻿
+
 using System.Text.Json;
 
 using JGUZDV.DynamicForms.Model;
@@ -15,9 +15,7 @@ namespace JGUZDV.DynamicForms
     /// </summary>
     public static class DynamicFormsConfiguration
     {
-        static DynamicFormsConfiguration()
-        {
-            _registeredFieldTypes = new FieldType[] {
+        private static readonly Dictionary<FieldTypeId, FieldType> _registeredFieldTypes = new FieldType[] {
                 BoolFieldType.Instance,
                 DateOnlyFieldType.Instance,
                 FileFieldType.Instance,
@@ -27,7 +25,7 @@ namespace JGUZDV.DynamicForms
                 TimeOnlyFieldType.Instance
             }.ToDictionary(x => x.TypeId);
 
-            _registeredConstraintTypes = new Dictionary<ConstraintId, Type>
+        private static readonly Dictionary<ConstraintId, Type> _registeredConstraintTypes = new Dictionary<ConstraintId, Type>
             {
                 { RegexConstraint.ConstraintId, typeof(RegexConstraint) },
                 { StringLengthConstraint.ConstraintId, typeof(StringLengthConstraint) },
@@ -35,10 +33,6 @@ namespace JGUZDV.DynamicForms
                 { SizeConstraint.ConstraintId, typeof(SizeConstraint) },
                 { FileSizeConstraint.ConstraintId, typeof(FileSizeConstraint) }
             };
-        }
-
-        private static readonly Dictionary<FieldTypeId, FieldType> _registeredFieldTypes;
-        private static readonly Dictionary<ConstraintId, Type> _registeredConstraintTypes;
         
 
         /// <summary>

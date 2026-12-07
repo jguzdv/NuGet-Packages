@@ -1,4 +1,4 @@
-﻿using Quartz;
+using Quartz;
 
 namespace JGUZDV.JobHost
 {
@@ -35,7 +35,7 @@ namespace JGUZDV.JobHost
         public async ValueTask JobWasExecuted(IJobExecutionContext context, JobExecutionException? jobException, CancellationToken cancellationToken = default)
         {
             await context.Scheduler.PauseJob(context.JobDetail.Key, cancellationToken);
-            var keys = await context.Scheduler.GetJobKeys(GroupMatcher<JobKey>.AnyGroup());
+            var keys = await context.Scheduler.GetJobKeys(GroupMatcher<JobKey>.AnyGroup(), cancellationToken);
             await _jobSelection.Invoke(context.Scheduler, keys.ToList());
         }
     }

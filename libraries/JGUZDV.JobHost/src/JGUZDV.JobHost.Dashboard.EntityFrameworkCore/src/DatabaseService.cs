@@ -1,4 +1,4 @@
-﻿using JGUZDV.JobHost.Shared;
+using JGUZDV.JobHost.Shared;
 using JGUZDV.JobHost.Shared.Model;
 
 using Microsoft.EntityFrameworkCore;
@@ -31,7 +31,7 @@ namespace JGUZDV.JobHost.Dashboard.EntityFrameworkCore
         /// <inheritdoc/>
         public virtual async Task<JobCollection> GetJobs(CancellationToken ct)
         {
-            await using var context = await _dbContextFactory.CreateDbContextAsync();
+            await using var context = await _dbContextFactory.CreateDbContextAsync(ct);
             var jobsByHost = await context.Jobs
                 .Include(x => x.Host)
                 .GroupBy(x => x.Host!)
@@ -59,7 +59,7 @@ namespace JGUZDV.JobHost.Dashboard.EntityFrameworkCore
                         RunTime = x.RunTime
                     }).ToList()
                 })
-                .ToListAsync();
+                .ToListAsync(ct);
 
             return new JobCollection
             {

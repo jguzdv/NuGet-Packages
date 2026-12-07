@@ -83,7 +83,7 @@ namespace JGUZDV.JobHost
 
         public async Task StartAsync(CancellationToken cancellationToken)
         {
-            var scheduler = await _schedulerFactory.GetScheduler();
+            var scheduler = await _schedulerFactory.GetScheduler(cancellationToken);
             var hostName = _options.Value.JobHostName;
 
             try
