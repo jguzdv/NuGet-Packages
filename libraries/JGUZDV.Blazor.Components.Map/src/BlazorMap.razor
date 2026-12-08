@@ -253,6 +253,30 @@
         await _initialize.Task;
         await _jsInstance!.InvokeVoidAsync("removeLayer", layerId);
     }
+
+    /// <summary>
+    /// Calls a method on the underlying map instance and ignores its result.
+    /// </summary>
+    /// <param name="methodName">The MapLibre method name.</param>
+    /// <param name="args">The method arguments.</param>
+    public async Task InvokeGlMapFunction(string methodName, params object[] args)
+    {
+        await _initialize.Task;
+        await _jsInstance!.InvokeVoidAsync("invokeVoidAsync", methodName, args);
+    }
+
+    /// <summary>
+    /// Calls a method on the underlying map instance and returns its JSON-serializable result.
+    /// </summary>
+    /// <typeparam name="TResult">The type to deserialize the result into.</typeparam>
+    /// <param name="methodName">The MapLibre method name.</param>
+    /// <param name="args">The method arguments.</param>
+    /// <returns>The deserialized method result.</returns>
+    public async Task<TResult> InvokeGlMapFunction<TResult>(string methodName, params object[] args)
+    {
+        await _initialize.Task;
+        return await _jsInstance!.InvokeAsync<TResult>("invokeAsync", methodName, args);
+    }
 }
 
 @if (IsServerRendered)
