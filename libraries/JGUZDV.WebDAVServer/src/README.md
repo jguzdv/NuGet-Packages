@@ -1,5 +1,9 @@
 # JGUZDV.WebDAVServer
 
+## Logging
+
+The server uses `ILogger` and source-generated messages. Enable Debug logging for `JGUZDV.WebDAVServer` to see rejected GET/HEAD/PROPFIND reads, lock validation failures and conflicts, rejected updates to protected properties, and Windows impersonating provider creation. Resource diagnostics include the decoded path relative to the WebDAV mount. Read I/O and access failures (including GET/HEAD response streaming) and malformed property XML are logged at Warning and rethrown unchanged. Request-level logging and timing are left to the host's HTTP logging configuration. A 207 successful HTTP response can contain per-property errors, including protected-property rejections. Paths and exception details can contain sensitive information; configure log access and retention accordingly. Message fields do not include query strings, request bodies, identities, or lock tokens. Other ASP.NET Core logging may include request details, depending on host configuration.
+
 ## WebDAV XML models
 
 `Models\WebDAV` contains the `XmlSerializer` models and `WebDAV.xsd`. The models were originally generated with Xsd.exe and have since been renamed and maintained by hand. Their XML serialization attributes preserve WebDAV element names; they do not themselves validate XML against the schema.
@@ -147,7 +151,8 @@ using Microsoft.Win32.SafeHandles;
 SafeAccessTokenHandle userToken = GetUserToken();
 using var files = new FileProviderBuilder()
     .Mount("/home", () => new WindowsImpersonatingFileProvider(
-        userToken, () => new WritablePhysicalFileProvider(userHomePath)))
+        userToken, () => new WritablePhysicalFileProvider(userHomePath),
+        loggerFactory.CreateLogger<WindowsImpersonatingFileProvider>()))
     .Build();
 ```
 

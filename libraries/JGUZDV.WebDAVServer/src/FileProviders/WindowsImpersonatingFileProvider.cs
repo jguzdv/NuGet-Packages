@@ -2,6 +2,7 @@ using System.Collections;
 using System.Runtime.Versioning;
 using System.Security.Principal;
 
+using JGUZDV.WebDAVServer.AspNetCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Primitives;
 using Microsoft.Win32.SafeHandles;
@@ -18,7 +19,7 @@ public sealed class WindowsImpersonatingFileProvider : IFileProvider, IWritableF
     private int _disposed;
 
     /// <summary>Creates and owns a provider using the supplied token. The caller retains ownership of the token.</summary>
-    public WindowsImpersonatingFileProvider(SafeAccessTokenHandle token, Func<IFileProvider> factory)
+    public WindowsImpersonatingFileProvider(SafeAccessTokenHandle token, Func<IFileProvider> factory, ILogger<WindowsImpersonatingFileProvider> logger)
     {
         ArgumentNullException.ThrowIfNull(token);
         ArgumentNullException.ThrowIfNull(factory);
@@ -29,6 +30,7 @@ public sealed class WindowsImpersonatingFileProvider : IFileProvider, IWritableF
 
         _token = token;
         _provider = WindowsIdentity.RunImpersonated(token, () => factory() ?? throw new InvalidOperationException("The provider factory returned null."));
+        LogMessages.ImpersonatingProviderCreated(logger);
     }
 
     /// <inheritdoc />

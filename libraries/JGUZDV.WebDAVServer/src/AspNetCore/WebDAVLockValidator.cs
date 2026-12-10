@@ -4,7 +4,7 @@ using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
 namespace JGUZDV.WebDAVServer.AspNetCore;
 
 /// <summary>Evaluates WebDAV If conditions and checks cached locks before default write operations.</summary>
-public sealed class WebDAVLockValidator(DistributedCacheWebDAVLockStore store, WebDAVFileProvider provider, IEntityTagGenerator entityTags)
+public sealed class WebDAVLockValidator(DistributedCacheWebDAVLockStore store, WebDAVFileProvider provider, IEntityTagGenerator entityTags, ILogger<WebDAVLockValidator> logger)
 {
     /// <summary>Returns a failed precondition or locked response, or null when the operation may proceed.</summary>
     /// <param name="path">The request resource.</param>
@@ -20,6 +20,7 @@ public sealed class WebDAVLockValidator(DistributedCacheWebDAVLockStore store, W
         var submitted = await EvaluateIfAsync(locks, path, headers, cancellationToken);
         if (submitted is null)
         {
+            LogMessages.LockConditionFailed(logger, path.Value);
             return Results.StatusCode(StatusCodes.Status412PreconditionFailed);
         }
 
@@ -82,6 +83,7 @@ public sealed class WebDAVLockValidator(DistributedCacheWebDAVLockStore store, W
         {
             if (!group.Any(item => submitted.Contains(item.Token)))
             {
+                LogMessages.RequiredLockNotSubmitted(logger, path.Value);
                 return Results.StatusCode(StatusCodes.Status423Locked);
             }
         }

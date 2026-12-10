@@ -7,7 +7,7 @@ using JGUZDV.WebDAVServer.Models.WebDAV.Headers;
 namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 
 /// <summary>Updates persistent WebDAV dead properties.</summary>
-public sealed class PropPatchHandler(WebDAVFileProvider provider, WebDAVLockValidator? locks = null) : IPropPatchHandler
+public sealed class PropPatchHandler(WebDAVFileProvider provider, ILogger<PropPatchHandler> logger, WebDAVLockValidator? locks = null) : IPropPatchHandler
 {
     private static readonly HashSet<string> DavLive = ["displayname", "resourcetype", "getlastmodified", "getcontentlength", "getcontenttype", "supportedlock", "creationdate", "getetag", "lockdiscovery"];
     private static readonly HashSet<string> MicrosoftLive = ["Win32CreationTime", "Win32LastAccessTime", "Win32LastModifiedTime", "Win32FileAttributes"];
@@ -59,6 +59,10 @@ public sealed class PropPatchHandler(WebDAVFileProvider provider, WebDAVLockVali
             (element.NamespaceURI == "DAV:" && DavLive.Contains(element.LocalName)) ||
             (element.NamespaceURI == "urn:schemas-microsoft-com:" && MicrosoftLive.Contains(element.LocalName));
         var failed = changes.Any(change => Protected(change.Element));
+        if (failed)
+        {
+            LogMessages.ProtectedPropertyUpdateRejected(logger, path.Value);
+        }
         if (!failed)
         {
             try

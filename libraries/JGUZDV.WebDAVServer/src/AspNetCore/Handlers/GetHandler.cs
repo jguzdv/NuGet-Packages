@@ -9,7 +9,7 @@ using Microsoft.Net.Http.Headers;
 namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 
 /// <summary>Handles GET and HEAD using files from the configured WebDAV provider.</summary>
-public sealed class GetHandler(WebDAVFileProvider provider, IEntityTagGenerator entityTagGenerator) : IGetHandler, IHeadHandler
+public sealed class GetHandler(WebDAVFileProvider provider, IEntityTagGenerator entityTagGenerator, ILogger<GetHandler> logger) : IGetHandler, IHeadHandler
 {
     private static readonly FileExtensionContentTypeProvider ContentTypes = new();
 
@@ -30,15 +30,31 @@ public sealed class GetHandler(WebDAVFileProvider provider, IEntityTagGenerator 
 
     private async Task<IResult> HandleAsync(WebDAVPath path, ReadHeaders headers, CancellationToken cancellationToken)
     {
+        try
+        {
+            return await ReadAsync(path, headers, cancellationToken);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogMessages.ReadFailed(logger, headers is HeadHeaders ? "HEAD" : "GET", path.Value, ex);
+            throw;
+        }
+    }
+
+    private async Task<IResult> ReadAsync(WebDAVPath path, ReadHeaders headers, CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
+        var method = headers is HeadHeaders ? "HEAD" : "GET";
         if (headers.If is not null)
         {
+            LogMessages.ReadRejected(logger, method, path.Value, StatusCodes.Status501NotImplemented, "WebDAV If conditions are not supported.");
             return Results.StatusCode(StatusCodes.Status501NotImplemented);
         }
 
         var file = provider.GetFileInfo(path.Value);
         if (!file.Exists || file.IsDirectory)
         {
+            LogMessages.ReadRejected(logger, method, path.Value, StatusCodes.Status404NotFound, "The resource is missing or is a collection.");
             return Results.NotFound();
         }
 
@@ -48,7 +64,7 @@ public sealed class GetHandler(WebDAVFileProvider provider, IEntityTagGenerator 
         {
             var result = Results.Stream(stream, ContentType(file.Name),
                 lastModified: file.LastModified, entityTag: tag is null ? null : EntityTagHeaderValue.Parse(tag), enableRangeProcessing: true);
-            return new ReadResult(result, headers);
+            return new ReadResult(result, headers, logger, method, path.Value);
         }
         catch
         {
@@ -57,7 +73,7 @@ public sealed class GetHandler(WebDAVFileProvider provider, IEntityTagGenerator 
         }
     }
 
-    private sealed class ReadResult(IResult result, ReadHeaders headers) : IResult
+    private sealed class ReadResult(IResult result, ReadHeaders headers, ILogger logger, string method, string path) : IResult
     {
         public async Task ExecuteAsync(HttpContext context)
         {
@@ -80,6 +96,15 @@ public sealed class GetHandler(WebDAVFileProvider provider, IEntityTagGenerator 
             try
             {
                 await result.ExecuteAsync(context);
+                if (context.Response.StatusCode >= StatusCodes.Status400BadRequest)
+                {
+                    LogMessages.ReadRejected(logger, method, path, context.Response.StatusCode, "HTTP condition or range evaluation rejected the read.");
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                LogMessages.ReadFailed(logger, method, path, ex);
+                throw;
             }
             finally
             {

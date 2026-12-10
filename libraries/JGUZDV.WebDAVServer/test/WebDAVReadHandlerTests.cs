@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Primitives;
 
 namespace JGUZDV.WebDAVServer.Tests;
@@ -200,7 +201,7 @@ public class WebDAVReadHandlerTests
     public async Task ReadHandlerUsesBoundHeadersInsteadOfExecutionContext(string method, string name, string value, int status, string body)
     {
         using var mounted = new FileProviderBuilder().Mount("virtual", () => new MemoryProvider()).Build();
-        var handler = new GetHandler(new WebDAVFileProvider(mounted), new FixedTagGenerator());
+        var handler = new GetHandler(new WebDAVFileProvider(mounted), new FixedTagGenerator(), NullLogger<GetHandler>.Instance);
         var bindingContext = new DefaultHttpContext();
         bindingContext.Request.Headers[name] = value;
         using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
@@ -233,7 +234,7 @@ public class WebDAVReadHandlerTests
     public async Task ReadHandlerUsesBoundIfRangeAndIgnoresUnboundConditions(string ifRange, int status, string body)
     {
         using var mounted = new FileProviderBuilder().Mount("virtual", () => new MemoryProvider()).Build();
-        var handler = new GetHandler(new WebDAVFileProvider(mounted), new FixedTagGenerator());
+        var handler = new GetHandler(new WebDAVFileProvider(mounted), new FixedTagGenerator(), NullLogger<GetHandler>.Instance);
         var bindingContext = new DefaultHttpContext();
         bindingContext.Request.Headers.Range = "bytes=0-1";
         bindingContext.Request.Headers.IfRange = ifRange;
@@ -261,7 +262,7 @@ public class WebDAVReadHandlerTests
     public async Task ReadHandlerRejectsWebDavIfWithoutLockManager(string method)
     {
         using var mounted = new FileProviderBuilder().Mount("virtual", () => new MemoryProvider()).Build();
-        var handler = new GetHandler(new WebDAVFileProvider(mounted), new FixedTagGenerator());
+        var handler = new GetHandler(new WebDAVFileProvider(mounted), new FixedTagGenerator(), NullLogger<GetHandler>.Instance);
         using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
         var context = new DefaultHttpContext { RequestServices = services };
         context.Request.Headers["If"] = "(<opaquelocktoken:example>)";

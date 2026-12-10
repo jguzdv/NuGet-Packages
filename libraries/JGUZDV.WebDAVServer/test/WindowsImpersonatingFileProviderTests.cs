@@ -5,6 +5,7 @@ using System.Security.Principal;
 using JGUZDV.WebDAVServer.FileProviders;
 
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Primitives;
 
 namespace JGUZDV.WebDAVServer.Tests;
@@ -27,7 +28,7 @@ public class WindowsImpersonatingFileProviderTests
         {
             AssertImpersonating();
             return backing;
-        });
+        }, NullLogger<WindowsImpersonatingFileProvider>.Instance);
 
         var info = provider.GetFileInfo("file");
         Assert.True(info.Exists);
@@ -83,14 +84,14 @@ public class WindowsImpersonatingFileProviderTests
         try
         {
             using var identity = WindowsIdentity.GetCurrent();
-            using var wrapped = new WindowsImpersonatingFileProvider(identity.AccessToken, () => new WritablePhysicalFileProvider(root));
+            using var wrapped = new WindowsImpersonatingFileProvider(identity.AccessToken, () => new WritablePhysicalFileProvider(root), NullLogger<WindowsImpersonatingFileProvider>.Instance);
             Assert.Null(wrapped.GetFileInfo("").PhysicalPath);
             var missing = wrapped.GetFileInfo("missing.txt");
             Assert.False(missing.Exists);
             Assert.Equal(Path.Combine(root, "missing.txt"), missing.PhysicalPath);
             Assert.Null(wrapped.GetFileInfo("../escape.txt").PhysicalPath);
             using var files = new FileProviderBuilder()
-                .Mount("home", () => new WindowsImpersonatingFileProvider(identity.AccessToken, () => new WritablePhysicalFileProvider(root)))
+                .Mount("home", () => new WindowsImpersonatingFileProvider(identity.AccessToken, () => new WritablePhysicalFileProvider(root), NullLogger<WindowsImpersonatingFileProvider>.Instance))
                 .Build();
             using (var writer = new StreamWriter(files.CreateWriteStream("home/test.txt")))
             {
@@ -128,7 +129,7 @@ public class WindowsImpersonatingFileProviderTests
 
         using var identity = WindowsIdentity.GetCurrent();
         var backing = new CheckedProvider();
-        var provider = new WindowsImpersonatingFileProvider(identity.AccessToken, () => backing);
+        var provider = new WindowsImpersonatingFileProvider(identity.AccessToken, () => backing, NullLogger<WindowsImpersonatingFileProvider>.Instance);
         var stream = provider.CreateWriteStream("file");
         var enumerator = provider.GetDirectoryContents("").GetEnumerator();
         provider.Dispose();
@@ -148,9 +149,9 @@ public class WindowsImpersonatingFileProviderTests
         }
 
         using var identity = WindowsIdentity.GetCurrent();
-        Assert.Throws<InvalidOperationException>(() => new WindowsImpersonatingFileProvider(identity.AccessToken, () => throw new InvalidOperationException("factory failed")));
-        Assert.Throws<InvalidOperationException>(() => new WindowsImpersonatingFileProvider(identity.AccessToken, () => null!));
-        using var provider = new WindowsImpersonatingFileProvider(identity.AccessToken, () => new NullFileProvider());
+        Assert.Throws<InvalidOperationException>(() => new WindowsImpersonatingFileProvider(identity.AccessToken, () => throw new InvalidOperationException("factory failed"), NullLogger<WindowsImpersonatingFileProvider>.Instance));
+        Assert.Throws<InvalidOperationException>(() => new WindowsImpersonatingFileProvider(identity.AccessToken, () => null!, NullLogger<WindowsImpersonatingFileProvider>.Instance));
+        using var provider = new WindowsImpersonatingFileProvider(identity.AccessToken, () => new NullFileProvider(), NullLogger<WindowsImpersonatingFileProvider>.Instance);
         Assert.Null(provider.GetFileInfo("file").PhysicalPath);
         Assert.Throws<NotSupportedException>(() => provider.CreateWriteStream("file"));
         Assert.Equal(DirectoryCreationResult.Forbidden, provider.CreateDirectory("directory"));

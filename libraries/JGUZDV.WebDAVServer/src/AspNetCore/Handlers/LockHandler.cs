@@ -11,7 +11,7 @@ namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 
 /// <summary>Creates and refreshes best-effort cached WebDAV write locks.</summary>
 public sealed class LockHandler(DistributedCacheWebDAVLockStore store, WebDAVLockValidator validator,
-    WebDAVFileProvider provider, IOptions<WebDAVServerOptions> options) : ILockHandler
+    WebDAVFileProvider provider, IOptions<WebDAVServerOptions> options, ILogger<LockHandler> logger) : ILockHandler
 {
     private static readonly XmlSerializer Serializer = new(typeof(ActiveLock), new XmlRootAttribute("activelock") { Namespace = "DAV:" });
 
@@ -86,6 +86,7 @@ public sealed class LockHandler(DistributedCacheWebDAVLockStore store, WebDAVLoc
                 (infinite && store.IsDescendant(item.Path, identity))) && (!shared || !item.Shared)).ToArray();
             if (conflicting.Length > 0)
             {
+                LogMessages.ConflictingLock(logger, path.Value, conflicting.Length);
                 return WebDAVErrorResult.Create(new Error
                 {
                     Items = [new ErrorNoConflictingLock { Hrefs = conflicting.Select(item => item.Href).Distinct().ToArray() }],

@@ -12,7 +12,7 @@ using Microsoft.Extensions.Options;
 namespace JGUZDV.WebDAVServer.AspNetCore.Handlers;
 
 /// <summary>Reads WebDAV properties from the configured provider.</summary>
-public sealed class PropFindHandler(WebDAVFileProvider provider, IAllPropNameProvider allPropNames, IEntityTagGenerator entityTagGenerator, IOptions<WebDAVServerOptions> options, IServiceProvider services) : IPropFindHandler
+public sealed class PropFindHandler(WebDAVFileProvider provider, IAllPropNameProvider allPropNames, IEntityTagGenerator entityTagGenerator, IOptions<WebDAVServerOptions> options, IServiceProvider services, ILogger<PropFindHandler> logger) : IPropFindHandler
 {
     private const string Dav = "DAV:";
     private const string Microsoft = "urn:schemas-microsoft-com:";
@@ -27,14 +27,29 @@ public sealed class PropFindHandler(WebDAVFileProvider provider, IAllPropNamePro
     /// <returns>The HTTP result for the PROPFIND request.</returns>
     public async Task<IResult> HandleAsync(WebDAVPath path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
     {
+        try
+        {
+            return await ReadAsync(path, request, headers, cancellationToken);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XmlException)
+        {
+            LogMessages.ReadFailed(logger, "PROPFIND", path.Value, ex);
+            throw;
+        }
+    }
+
+    private async Task<IResult> ReadAsync(WebDAVPath path, PropFind? request, PropFindHeaders headers, CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         if (headers.Depth == DepthHeader.Infinity)
         {
+            LogMessages.ReadRejected(logger, "PROPFIND", path.Value, StatusCodes.Status403Forbidden, "Infinite-depth property enumeration is not supported.");
             return WebDAVErrorResult.PropFindFiniteDepth();
         }
 
         if (!TrySelectProperties(request, out var selection, out var names))
         {
+            LogMessages.ReadRejected(logger, "PROPFIND", path.Value, StatusCodes.Status400BadRequest, "The property selection is invalid.");
             return Results.BadRequest();
         }
 
@@ -42,6 +57,7 @@ public sealed class PropFindHandler(WebDAVFileProvider provider, IAllPropNamePro
         var info = provider.GetFileInfo(subpath);
         if (!info.Exists)
         {
+            LogMessages.ReadRejected(logger, "PROPFIND", path.Value, StatusCodes.Status404NotFound, "The resource does not exist.");
             return Results.NotFound();
         }
 

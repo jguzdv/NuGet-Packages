@@ -11,6 +11,7 @@ using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace JGUZDV.WebDAVServer.Tests;
@@ -491,7 +492,7 @@ public class WebDAVLockTests
                     if (impersonation is not null)
                     {
                         files.Mount("/files", () => OperatingSystem.IsWindows()
-                            ? new WindowsImpersonatingFileProvider(impersonation, () => new WritablePhysicalFileProvider(root ?? Root))
+                            ? new WindowsImpersonatingFileProvider(impersonation, () => new WritablePhysicalFileProvider(root ?? Root), NullLogger<WindowsImpersonatingFileProvider>.Instance)
                             : throw new PlatformNotSupportedException());
                     }
                     else
