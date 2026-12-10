@@ -37,6 +37,7 @@ public class WebDAVHandlerTests
     public void RegistersAllHandlersOnceWithScopedLifetimes()
     {
         var services = new ServiceCollection();
+        services.AddLogging();
         WebDAVServerBuilder builder = services.AddWebDAVServer().AddFileProvider(_ => { });
         Assert.Same(services, builder.Services);
         services.AddWebDAVServer();
