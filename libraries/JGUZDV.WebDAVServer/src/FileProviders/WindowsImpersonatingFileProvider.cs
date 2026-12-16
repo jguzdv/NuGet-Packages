@@ -34,10 +34,10 @@ public sealed class WindowsImpersonatingFileProvider : IFileProvider, IWritableF
     }
 
     /// <inheritdoc />
-    public IFileInfo GetFileInfo(string subpath) => Run(() => new ImpersonatingFileInfo(this, PhysicalWebDAVFileInfo.Wrap(_provider, _provider.GetFileInfo(subpath))));
+    public IFileInfo GetFileInfo(string subpath) => Run(() => new FileInfo(this, PhysicalWebDAVFileInfo.Wrap(_provider, _provider.GetFileInfo(subpath))));
 
     /// <inheritdoc />
-    public IDirectoryContents GetDirectoryContents(string subpath) => Run(() => new ImpersonatingDirectoryContents(this, PhysicalWebDAVFileInfo.Wrap(_provider, _provider.GetDirectoryContents(subpath))));
+    public IDirectoryContents GetDirectoryContents(string subpath) => Run(() => new DirectoryContents(this, PhysicalWebDAVFileInfo.Wrap(_provider, _provider.GetDirectoryContents(subpath))));
 
     /// <inheritdoc />
     public IChangeToken Watch(string filter) => Run(() => _provider.Watch(filter));
@@ -103,36 +103,62 @@ public sealed class WindowsImpersonatingFileProvider : IFileProvider, IWritableF
         return WindowsIdentity.RunImpersonatedAsync(_token, action);
     }
 
-    private sealed class ImpersonatingFileInfo(WindowsImpersonatingFileProvider owner, IFileInfo inner) : IFileInfo, IWebDAVProperties
+    private sealed class FileInfo : IFileInfo, IWebDAVProperties
     {
-        public DateTimeOffset? CreationDate => owner.Run(() => (inner as IWebDAVProperties)?.CreationDate);
-        public DateTimeOffset? LastAccessTime => owner.Run(() => (inner as IWebDAVProperties)?.LastAccessTime);
-        public DateTimeOffset? LastWriteTime => owner.Run(() => (inner as IWebDAVProperties)?.LastWriteTime);
-        public FileAttributes? Attributes => owner.Run(() => (inner as IWebDAVProperties)?.Attributes);
-        public bool Exists => owner.Run(() => inner.Exists);
-        public long Length => owner.Run(() => inner.Length);
-        public string? PhysicalPath => owner.Run(() => inner.PhysicalPath);
-        public string Name => owner.Run(() => inner.Name);
-        public DateTimeOffset LastModified => owner.Run(() => inner.LastModified);
-        public bool IsDirectory => owner.Run(() => inner.IsDirectory);
-        public Stream CreateReadStream() => owner.Run(() => new ImpersonatingStream(owner, inner.CreateReadStream()));
+        private readonly IFileInfo _inner;
+        private readonly WindowsImpersonatingFileProvider _owner;
+
+        public FileInfo(WindowsImpersonatingFileProvider owner, IFileInfo inner)
+        {
+            _inner = inner;
+            _owner = owner;
+
+            if (inner is IWebDAVProperties webDAVProperties)
+            {
+                CreationDate = webDAVProperties.CreationDate;
+                LastAccessTime = webDAVProperties.LastAccessTime;
+                LastWriteTime = webDAVProperties.LastWriteTime;
+                Attributes = webDAVProperties.Attributes;
+            }
+
+            Exists = _inner.Exists;
+            Length = _inner.Length;
+            PhysicalPath = _inner.PhysicalPath;
+            Name = _inner.Name;
+            LastModified = _inner.LastModified;
+            IsDirectory = _inner.IsDirectory;
+        }
+
+        public DateTimeOffset? CreationDate { get; }
+        public DateTimeOffset? LastAccessTime { get; }
+        public DateTimeOffset? LastWriteTime { get; }
+        public FileAttributes? Attributes { get; }
+        public bool Exists { get; }
+        public long Length { get; }
+        public string? PhysicalPath { get; }
+        public string Name { get; }
+        public DateTimeOffset LastModified { get; }
+        public bool IsDirectory { get; }
+
+        public Stream CreateReadStream() => new ImpersonatingStream(_owner, _inner.CreateReadStream());
     }
 
-    private sealed class ImpersonatingDirectoryContents(WindowsImpersonatingFileProvider owner, IDirectoryContents inner) : IDirectoryContents
+    private sealed class DirectoryContents : IDirectoryContents
     {
-        public bool Exists => owner.Run(() => inner.Exists);
-        public IEnumerator<IFileInfo> GetEnumerator() => owner.Run(() => new ImpersonatingEnumerator(owner, inner.GetEnumerator()));
+        private readonly IEnumerable<IFileInfo> _contents;
+
+        public DirectoryContents(WindowsImpersonatingFileProvider owner, IDirectoryContents inner)
+        {
+            Exists = inner.Exists;
+            _contents = inner.Select(fileInfo => new FileInfo(owner, fileInfo)).ToList();
+        }
+
+        public bool Exists { get; }
+
+        public IEnumerator<IFileInfo> GetEnumerator() => _contents.GetEnumerator();
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
-    private sealed class ImpersonatingEnumerator(WindowsImpersonatingFileProvider owner, IEnumerator<IFileInfo> inner) : IEnumerator<IFileInfo>
-    {
-        public IFileInfo Current => owner.Run(() => new ImpersonatingFileInfo(owner, inner.Current));
-        object IEnumerator.Current => Current;
-        public bool MoveNext() => owner.Run(inner.MoveNext);
-        public void Reset() => owner.Run(inner.Reset);
-        public void Dispose() => WindowsIdentity.RunImpersonated(owner._token, inner.Dispose);
-    }
 
     private sealed class ImpersonatingStream(WindowsImpersonatingFileProvider owner, Stream inner) : Stream
     {
