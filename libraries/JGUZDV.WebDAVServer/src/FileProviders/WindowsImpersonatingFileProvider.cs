@@ -50,7 +50,7 @@ public sealed class WindowsImpersonatingFileProvider : IFileProvider, IWritableF
             throw new NotSupportedException("The wrapped provider does not support writes.");
         }
 
-        return new ImpersonatingStream(this, writable.CreateWriteStream(subpath, fileMode));
+        return Run(() => writable.CreateWriteStream(subpath, fileMode));
     });
 
     /// <inheritdoc />
@@ -91,18 +91,6 @@ public sealed class WindowsImpersonatingFileProvider : IFileProvider, IWritableF
         WindowsIdentity.RunImpersonated(_token, action);
     }
 
-    private Task RunAsync(Func<Task> action)
-    {
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-        return WindowsIdentity.RunImpersonatedAsync(_token, action);
-    }
-
-    private Task<T> RunAsync<T>(Func<Task<T>> action)
-    {
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-        return WindowsIdentity.RunImpersonatedAsync(_token, action);
-    }
-
     private sealed class FileInfo : IFileInfo, IWebDAVProperties
     {
         private readonly IFileInfo _inner;
@@ -140,7 +128,7 @@ public sealed class WindowsImpersonatingFileProvider : IFileProvider, IWritableF
         public DateTimeOffset LastModified { get; }
         public bool IsDirectory { get; }
 
-        public Stream CreateReadStream() => new ImpersonatingStream(_owner, _inner.CreateReadStream());
+        public Stream CreateReadStream() => _owner.Run(() => _inner.CreateReadStream());
     }
 
     private sealed class DirectoryContents : IDirectoryContents
@@ -157,42 +145,5 @@ public sealed class WindowsImpersonatingFileProvider : IFileProvider, IWritableF
 
         public IEnumerator<IFileInfo> GetEnumerator() => _contents.GetEnumerator();
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-    }
-
-
-    private sealed class ImpersonatingStream(WindowsImpersonatingFileProvider owner, Stream inner) : Stream
-    {
-        public override bool CanRead => owner.Run(() => inner.CanRead);
-        public override bool CanSeek => owner.Run(() => inner.CanSeek);
-        public override bool CanWrite => owner.Run(() => inner.CanWrite);
-        public override bool CanTimeout => owner.Run(() => inner.CanTimeout);
-        public override long Length => owner.Run(() => inner.Length);
-        public override long Position { get => owner.Run(() => inner.Position); set => owner.Run(() => inner.Position = value); }
-        public override int ReadTimeout { get => owner.Run(() => inner.ReadTimeout); set => owner.Run(() => inner.ReadTimeout = value); }
-        public override int WriteTimeout { get => owner.Run(() => inner.WriteTimeout); set => owner.Run(() => inner.WriteTimeout = value); }
-        public override void Flush() => owner.Run(inner.Flush);
-        public override Task FlushAsync(CancellationToken cancellationToken) => owner.RunAsync(() => inner.FlushAsync(cancellationToken));
-        public override int Read(byte[] buffer, int offset, int count) => owner.Run(() => inner.Read(buffer, offset, count));
-        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => owner.RunAsync(() => inner.ReadAsync(buffer, offset, count, cancellationToken));
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => new(owner.RunAsync(() => inner.ReadAsync(buffer, cancellationToken).AsTask()));
-        public override long Seek(long offset, SeekOrigin origin) => owner.Run(() => inner.Seek(offset, origin));
-        public override void SetLength(long value) => owner.Run(() => inner.SetLength(value));
-        public override void Write(byte[] buffer, int offset, int count) => owner.Run(() => inner.Write(buffer, offset, count));
-        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => owner.RunAsync(() => inner.WriteAsync(buffer, offset, count, cancellationToken));
-        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) => new(owner.RunAsync(() => inner.WriteAsync(buffer, cancellationToken).AsTask()));
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                WindowsIdentity.RunImpersonated(owner._token, inner.Dispose);
-            }
-
-            base.Dispose(disposing);
-        }
-        public override async ValueTask DisposeAsync()
-        {
-            await WindowsIdentity.RunImpersonatedAsync(owner._token, () => inner.DisposeAsync().AsTask()).ConfigureAwait(false);
-            GC.SuppressFinalize(this);
-        }
     }
 }
