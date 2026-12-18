@@ -110,7 +110,7 @@ public sealed class WindowsImpersonatingFileProvider : IFileProvider, IWritableF
             }
 
             Exists = _inner.Exists;
-            Length = _inner.Length;
+            Length = _inner.Exists ? _inner.Length : 0;
             PhysicalPath = _inner.PhysicalPath;
             Name = _inner.Name;
             LastModified = _inner.LastModified;
