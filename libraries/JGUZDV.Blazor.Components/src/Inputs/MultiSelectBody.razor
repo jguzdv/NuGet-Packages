@@ -24,19 +24,25 @@
 
     if (_activeIndex >= visibleItems.Count)
         _activeIndex = Math.Max(0, visibleItems.Count - 1);
+
+    if (!hasAllOption && _activeIndex == -1)
+        _activeIndex = 0;
 }
 
 <div @ref="_itemsContainer" class="@ItemsContainerClass g-2" tabindex="0" autofocus @onkeydown="HandleKeyDown">
-    @if (!string.IsNullOrWhiteSpace(AllOptionLabel) && string.IsNullOrWhiteSpace(_filter) && !UseSingleSelectionMode)
+    @if (hasAllOption)
     {
         <div class="col-12">
             @{
                 var selectedClass = (Values.Count == Items.Count) ?
                 "border-success text-success"
                 : "";
+                var allActiveClass = _showKeyboardHighlight && _activeIndex == -1
+                        ? "keyboard-active"
+                        : "";
             }
-            <div @onclick="ToggleAll" @onclick:stopPropagation="true"
-                 class="bg-body button border px-2 py-1 d-flex justify-content-between @selectedClass">
+            <div @onpointerdown = "() => SetActiveIndexFromMouse(-1)" @onclick ="ToggleAll" @onclick:stopPropagation ="true"
+                 class="bg-body button border px-2 py-1 d-flex justify-content-between @selectedClass @allActiveClass">
                 <span class="text-truncate" title="@AllOptionLabel">@AllOptionLabel</span>
                 @if (Values.Count == Items.Count)
                 {
@@ -162,6 +168,8 @@
     private string? _filter;
     private ElementReference _itemsContainer;
     private IJSObjectReference? _jsModule;
+    private int _lastIndex;
+    bool hasAllOption => !string.IsNullOrWhiteSpace(AllOptionLabel) && string.IsNullOrWhiteSpace(_filter) && !UseSingleSelectionMode;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -174,15 +182,22 @@
                 "preventArrowKeyScrolling",
                 _itemsContainer);
 
-            await _itemsContainer.FocusAsync();
+            await _jsModule.InvokeVoidAsync(
+                "registerScrollResetOnOpen",
+                _itemsContainer);
+
+            await _itemsContainer.FocusAsync(preventScroll: true);
         }
         if (_scrollToActiveItem && _jsModule is not null)
         {
             _scrollToActiveItem = false;
 
-            await _jsModule!.InvokeVoidAsync(
+            await _jsModule.InvokeVoidAsync(
                 "scrollToActiveItem",
-                _itemsContainer);
+                _itemsContainer,
+                _activeIndex,
+                _lastIndex
+        );
         }
     }
     public async ValueTask DisposeAsync()
@@ -203,7 +218,7 @@
         if (_lastKeyboardResetVersion != KeyboardResetVersion)
         {
             _showKeyboardHighlight = false;
-            _activeIndex = 0;
+            _activeIndex = hasAllOption ? -1 : 0;
             _lastKeyboardResetVersion = KeyboardResetVersion;
         }
 
@@ -272,8 +287,17 @@
             .Where(x => Filter == null || string.IsNullOrWhiteSpace(_filter) || Filter((x, _filter)))
             .ToList();
 
-        if (visibleItems.Count == 0)
+
+        
+
+        if (visibleItems.Count == 0 && !hasAllOption)
             return;
+
+        int minIndex = hasAllOption ? -1 : 0;
+        _lastIndex = visibleItems.Count - 1;
+
+        if (_activeIndex < minIndex || _activeIndex > _lastIndex)
+            _activeIndex = minIndex;
 
         switch (e.Key)
         {
@@ -285,7 +309,7 @@
                 }
                 else
                 {
-                    _activeIndex = (_activeIndex + 1) % visibleItems.Count;
+                    _activeIndex = _activeIndex == _lastIndex ? minIndex : _activeIndex + 1;
                 }
                 _scrollToActiveItem = true;
                 break;
@@ -298,14 +322,21 @@
                 }
                 else
                 {
-                    _activeIndex = (_activeIndex - 1 + visibleItems.Count) % visibleItems.Count;
+                    _activeIndex = _activeIndex == minIndex ? _lastIndex : _activeIndex - 1;
                 }
                 _scrollToActiveItem = true;
                 break;
 
             case "Enter":
             case " ":
-                await HandleItemClicked(visibleItems[_activeIndex]);
+                if (hasAllOption && _activeIndex == -1)
+                {
+                    await ToggleAll();
+                }
+                else
+                {
+                    await HandleItemClicked(visibleItems[_activeIndex]);
+                }
                 break;
 
             case "Escape":
@@ -316,6 +347,6 @@
     private void SetActiveIndexFromMouse(int index)
     {
         _activeIndex = index;
-        _showKeyboardHighlight = true;
+        _showKeyboardHighlight = false;
     }
 }
